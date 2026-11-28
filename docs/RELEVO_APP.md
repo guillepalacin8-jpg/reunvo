@@ -8,7 +8,7 @@
 
 ## Producción hoy
 Aplicado: 00 (copias), 01–04 (esquema, catálogos, funciones, zonas), panel en main (609c0a6), cliente de prueba «Deale (prueba)» con 500 empresas ficticias y una lista de 315.
-NO aplicado: 05 (Microsoft), 06 y 07 (dueño único). Listas reales intactas (4 listas; hash 9da52208…, empresas en listas f4edfb9e…), 1300 campañas, 0 envíos en 24 h, pausa activa.
+NO aplicado: 05 (Microsoft). 06 y 07 (dueño único) APLICADOS el 28-nov: 2.679 empresas con dueño (1.295 con plazo, 1.384 reservadas); copias en reunvo_backup_funciones_v2, reunvo_backup_pre06_companies y reunvo_backup_pre06_lotes. Listas reales intactas (4 listas; hash 9da52208…, empresas en listas f4edfb9e…), 1300 campañas, 0 envíos en 24 h, pausa activa.
 
 ## Ramas
 `fix/panel-v2` (0296d11 y siguientes), `feat/alta-microsoft-v2`, `feat/dedup-duenio` (f4cea1a + este relevo). La rama vieja `fix/panel-cola-cupo` y `feat/alta-microsoft` NO se borran sin decisión de Guillem.

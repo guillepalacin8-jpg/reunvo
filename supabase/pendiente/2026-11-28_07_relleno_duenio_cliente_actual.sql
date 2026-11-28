@@ -1,8 +1,9 @@
--- 07 · RELLENO DEL DUEÑO CON EL HISTORIAL DEL CLIENTE ACTUAL. NO EJECUTADO. Escribe datos: necesita el sí de Guillem.
+-- 07 · RELLENO DEL DUEÑO CON EL HISTORIAL DEL CLIENTE ACTUAL. APLICADO el 28-nov (esta versión). Escribe datos: necesita el sí de Guillem.
 -- Requiere 06. Idempotente (solo filas sin dueño). Falla si no hay exactamente UN cliente real activo.
 -- Antes: SELECT de comprobación (más abajo) y copia de las columnas nuevas no hace falta (están vacías); la vuelta
 -- atrás es 2026-11-28_07_99_vuelta_atras.sql.
 begin;
+set local statement_timeout = '10min';
 do $$
 declare v_cli uuid; v_n int;
 begin
@@ -23,16 +24,23 @@ begin
      and (co.id in (select company_id from public.campaigns where client_id = v_cli::text and status = 'draft_created')
           or (co.assigned_client_id = v_cli and co.status = 'pilot_pending' and not coalesce(co.excluded_by_client,false)));
 
-  -- 3) Mismo dueño para las filas con el mismo NIF, dominio o email
+  -- 3) Mismo dueño para las filas con el mismo NIF, dominio o email.
+  --    Tres cruces por igualdad (no un OR): la versión con OR superaba el statement_timeout de 2 min.
+  with d as (select id, nif, public.reunvo_dominio(domain) dom, lower(contact_email) em, asignada_desde, asignada_hasta
+               from public.companies where cliente_id_asignado = v_cli),
+       o2 as (select id, nif, public.reunvo_dominio(domain) dom, lower(contact_email) em, domain
+                from public.companies where cliente_id_asignado is null),
+       c as (select o2.id, d.asignada_desde desde, d.asignada_hasta hasta from o2 join d on o2.nif = d.nif and d.id <> o2.id
+              where o2.nif is not null
+             union all
+             select o2.id, d.asignada_desde, d.asignada_hasta from o2 join d on o2.dom = d.dom and d.id <> o2.id
+              where o2.dom is not null and public.reunvo_dominio_clave(o2.domain) is not null
+             union all
+             select o2.id, d.asignada_desde, d.asignada_hasta from o2 join d on o2.em = d.em and d.id <> o2.id
+              where o2.em is not null),
+       s as (select distinct on (id) id, desde, hasta from c order by id, hasta desc nulls first)
   update public.companies o set cliente_id_asignado = v_cli, asignada_desde = s.desde, asignada_hasta = s.hasta
-    from (select distinct on (o2.id) o2.id, d.asignada_desde desde, d.asignada_hasta hasta
-            from public.companies o2 join public.companies d on d.cliente_id_asignado = v_cli and d.id <> o2.id
-             and ((o2.nif is not null and o2.nif = d.nif)
-                  or (reunvo_dominio_clave(o2.domain) is not null and reunvo_dominio(o2.domain) = reunvo_dominio(d.domain))
-                  or (o2.contact_email is not null and lower(o2.contact_email) = lower(d.contact_email)))
-           where o2.cliente_id_asignado is null
-           order by o2.id, d.asignada_hasta desc nulls first) s
-   where o.id = s.id and o.cliente_id_asignado is null;
+    from s where o.id = s.id and o.cliente_id_asignado is null;
 end $$;
 commit;
 select cliente_id_asignado, count(*) filter (where asignada_hasta is null) reservadas,
