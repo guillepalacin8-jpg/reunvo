@@ -1,4 +1,4 @@
--- 08 · GUARDA DE CAMPAIGNS SIN DESCARTE SILENCIOSO. PROPUESTA, NO EJECUTADO. Necesita el sí de Guillem.
+-- 08 · GUARDA DE CAMPAIGNS SIN DESCARTE SILENCIOSO. APLICADO el 28-nov (copia previa en reunvo_backup_funciones_v2, signatura «[pre08]»).
 -- Problema: con 06, un INSERT en campaigns que no cumple el dueño único devuelve NULL desde el trigger y
 -- PostgREST responde 201 con []. El flujo n8n sigue y «Marcar Como Procesada» deja la empresa en sent/draft_created
 -- sin campaña registrada.
