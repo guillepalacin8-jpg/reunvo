@@ -113,8 +113,9 @@
           </div></div>
         <div><label for="t-min" id="t-min-l">Facturación mínima (M€)</label><input id="t-min" type="number" step="0.1" oninput="tgtCambio()"></div>
         <div><label for="t-max" id="t-max-l">Facturación máxima (M€)</label><input id="t-max" type="number" step="0.1" oninput="tgtCambio()"></div>
-        <div class="full"><label for="t-ccaa">Comunidad autónoma</label><select id="t-ccaa" onchange="tgtProvincias();tgtCambio()"></select></div>
-        <div class="full" id="t-prov-box" style="display:none"><label>Provincias <span style="color:#8fa0bd">(ninguna marcada = toda la comunidad)</span></label><div class="chips" id="t-prov"></div></div>
+        <div class="full"><label for="t-ccaa">Comunidades autónomas <span style="color:#8fa0bd">(puede elegir varias; ninguna = toda España)</span></label><select id="t-ccaa" onchange="tgtAddCcaa(this)"></select>
+          <div class="chips" id="t-ccaas"></div></div>
+        <div class="full" id="t-prov-box" style="display:none"><label>Provincias <span style="color:#8fa0bd">(ninguna marcada en una comunidad = toda esa comunidad)</span></label><div class="chips" id="t-prov"></div></div>
         <div class="full"><label for="t-sector">Sector (CNAE 2009)</label><select id="t-sector" onchange="tgtAddSector(this)"></select>
           <div class="chips" id="t-sectores"></div></div>
         <div><label for="t-edad">Edad mínima del director general o administrador (años)</label><input id="t-edad" type="number" min="18" max="100" step="1" placeholder="Sin mínimo"></div>
@@ -123,7 +124,7 @@
       </div></div></section>
 
     <section id="s-empresas"><h1>Su cola de empresas</h1>
-      <p class="hint" id="emp-hint">Estas son las empresas de su lista. Se irán contactando en su nombre al ritmo de su plan. <b>Quite las que no encajen</b>: al quitar una, entra la siguiente de su lista de reemplazo y la lista sigue completa.</p>
+      <p class="hint" id="emp-hint">Estas son todas las empresas asignadas a su cuenta, en el orden en que se contactarán al ritmo de su plan. <b>Quite las que no encajen</b>: al quitar una, entra la siguiente de su lista de reemplazo y la lista sigue completa.</p>
       <div id="lote-estado"></div>
       <input class="search" id="q-emp" placeholder="Buscar empresa, sector o ciudad…" oninput="filtrar('emp')">
       <div class="grid" id="lista-emp"></div></section>
@@ -156,6 +157,7 @@
 const SUPA="https://quywrltqzoyyorbsuiwc.supabase.co";
 const KEY="sb_publishable_2Ez2QOHdDenElF9uXynjDQ_Irz0Mhqp";
 const OAUTH_START_URL="https://guillepalacin1.app.n8n.cloud/webhook/auth/start";
+const OAUTH_MS_START_URL="https://guillepalacin1.app.n8n.cloud/webhook/auth/ms/start";
 /* Acceso recordado: la primera vez se entra con el enlace del correo (?t=…); a partir de ahí
    el navegador lo recuerda y basta con abrir reunvo.com. El token se borra de la barra de
    direcciones para que no salga en capturas ni al compartir pantalla. */
@@ -188,7 +190,8 @@ const fM=v=>String(Math.round(v*100)/100).replace('.',',');
 function rango(min,max){min=nM(min);max=nM(max);if(min==null&&max==null)return"";
   if(min!=null&&max!=null)return fM(min)+"–"+fM(max)+" M€";return min!=null?"desde "+fM(min)+" M€":"hasta "+fM(max)+" M€";}
 function tgtTxt(t){if(!t)return"—";const p=[];
-  if(t.ccaa){p.push((CCAA_T[t.ccaa]||t.ccaa)+((t.provincias&&t.provincias.length)?" ("+t.provincias.map(c=>PROV_T[c]||c).join(", ")+")":""));}
+  const cs=(t.ccaas&&t.ccaas.length)?t.ccaas:(t.ccaa?[t.ccaa]:[]);
+  if(cs.length){p.push(cs.map(c=>CCAA_T[c]||c).join(", ")+((t.provincias&&t.provincias.length)?" ("+t.provincias.map(c=>PROV_T[c]||c).join(", ")+")":""));}
   else if(t.region)p.push(t.region);
   if(t.cnae&&t.cnae.length)p.push(t.cnae.map(c=>(c.length===1?"Sección ":"")+c+" "+(CNAE_T[c]||"")).join(" / "));
   else if(t.sector)p.push(t.sector);
@@ -222,7 +225,7 @@ function render(d){
   document.getElementById("b-con").textContent=k.contactadas||0;
   const gcard=(a,accion)=>`<div class="gcard" data-id="${esc(a.company_id||'')}" data-txt="${esc((a.empresa||'')+' '+(a.sector||'')+' '+(a.localidad||''))}">
      <div class="top"><div class="nm">${esc(a.empresa)}</div>${accion}</div>
-     <div class="gmeta">${esc(a.localidad||'—')} · ${esc(a.sector||'—')}</div></div>`;
+     <div class="gmeta">${esc(a.localidad||'—')} · ${esc(a.sector||'—')}${a.inicio?' · desde '+fecha(a.inicio):''}</div></div>`;
   // Cabecera del lote. El cupo sale del lote (objetivo = plan del cliente), no del código.
   // Las quitadas no se enseñan: una vez quitada, se va. Al quitar entra otra de la lista de reemplazo,
   // así que la lista se mantiene en el cupo mientras haya lista de reemplazo.
@@ -244,29 +247,33 @@ function render(d){
   // client_panel devuelve 'status' y 'delivered_at'. Esto leía 'estado' y 'entregado_el',
   // que nunca existen: TODO dossier salía como «Lo estamos preparando», incluso los entregados.
   const dosEstado=x=>x.status==='entregado'?`Enviado a su email el ${fecha(x.delivered_at)}`:(x.status==='listo'?'Enviándoselo ahora':'Lo estamos preparando');
-  document.getElementById("lista-dos").innerHTML=(d.dossiers||[]).map(x=>`<div class="kv"><span>${esc(x.empresa)}</span><span class="k">Pedido ${fecha(x.fecha)} · ${esc(dosEstado(x))}</span></div>`).join("")||'<p class="hint">Todavía no ha pedido ningún dossier. Pídalos desde Contactadas.</p>';
+  document.getElementById("lista-dos").innerHTML=(d.dossiers||[]).map(x=>`<div class="kv"><span>${esc(x.empresa)}</span><span class="k">Pedido ${fecha(x.fecha)} · ${esc(dosEstado(x))}${x.tiene_pdf&&x.id?` · <button class="act b-info" style="padding:3px 10px;font-size:12px" onclick="verDossier('${x.id}',this)">Descargar PDF</button>`:''}</span></div>`).join("")||'<p class="hint">Todavía no ha pedido ningún dossier. Pídalos desde Contactadas.</p>';
   const gm=d.gmail||{};
-  const gmailLink=OAUTH_START_URL+"?t="+encodeURIComponent(T);
-  const gmailNota='<p class="hint" style="margin-top:8px">Solo escribimos en su nombre. Nunca leemos su bandeja de entrada.</p>';
+  // Proveedor del correo conectado: Microsoft (Outlook / Microsoft 365) o Google (Gmail)
+  const esMs=gm.proveedor==='microsoft', prov=esMs?'Microsoft':'Gmail';
+  const enlace=u=>u+"?t="+encodeURIComponent(T);
+  const linkProv=enlace(esMs?OAUTH_MS_START_URL:OAUTH_START_URL);
+  const correoNota='<p class="hint" style="margin-top:8px">Solo escribimos en su nombre. Nunca leemos su bandeja de entrada.</p>';
   document.getElementById("gmail-estado").innerHTML = gm.caducado
     ? `<div class="panelbox" style="border-color:#fecaca;background:#fef2f2">
-         <h3 style="color:#b91c1c">Conexión de Gmail caducada</h3>
-         <p class="hint" style="color:#b91c1c;margin-bottom:12px">Google ha revocado o caducado el permiso para enviar en su nombre. Hasta que la reconecte, no podemos enviar sus correos.</p>
-         <button class="act b-gold" onclick="location.href='${gmailLink}'">Volver a conectar Gmail</button>
-         ${gmailNota}
+         <h3 style="color:#b91c1c">Conexión del correo caducada (${prov})</h3>
+         <p class="hint" style="color:#b91c1c;margin-bottom:12px">${esMs?'Microsoft':'Google'} ha revocado o caducado el permiso para enviar en su nombre. Hasta que la reconecte, no podemos enviar sus correos.</p>
+         <button class="act b-gold" onclick="location.href='${linkProv}'">Volver a conectar ${prov}</button>
+         ${correoNota}
        </div>`
     : (gm.conectado
       ? `<div class="panelbox">
-           <h3>Gmail conectado</h3>
+           <h3>Correo conectado (${prov})</h3>
            <p class="hint" style="margin-bottom:12px">Conectado como <b>${esc(gm.cuenta||'')}</b>.</p>
-           <button class="act b-info" onclick="location.href='${gmailLink}'">Reconectar Gmail</button>
-           ${gmailNota}
+           <button class="act b-info" onclick="location.href='${linkProv}'">Reconectar ${prov}</button>
+           ${correoNota}
          </div>`
       : `<div class="panelbox" style="border-color:#e9c98a;background:#fffdf7">
-           <h3 style="color:#b7791f">Gmail sin conectar</h3>
-           <p class="hint" style="margin-bottom:12px">Aún no hemos conectado su Gmail, así que no podemos enviar correos en su nombre.</p>
-           <button class="act b-gold" onclick="location.href='${gmailLink}'">Conectar mi Gmail</button>
-           ${gmailNota}
+           <h3 style="color:#b7791f">Correo sin conectar</h3>
+           <p class="hint" style="margin-bottom:12px">Aún no hemos conectado su correo, así que no podemos enviar en su nombre.</p>
+           <button class="act b-gold" onclick="location.href='${enlace(OAUTH_START_URL)}'">Conectar Gmail</button>
+           <button class="act b-gold" style="margin-left:8px" onclick="location.href='${enlace(OAUTH_MS_START_URL)}'">Conectar Microsoft (Outlook)</button>
+           ${correoNota}
          </div>`);
   document.getElementById("ajustes").innerHTML=
     [["Plan",c.plan||'—'],["Envíos/día",c.epd||10]].map(([kk,vv])=>`<div class="kv"><span class="k">${kk}</span><span>${esc(vv)}</span></div>`).join("");
@@ -346,6 +353,17 @@ async function quitarUna(id,btn){
     if(c){grid.prepend(c);c.classList.add('nueva');c.scrollIntoView({block:'center',behavior:'smooth'});}
   }
 }
+async function verDossier(id,btn){
+  btn.disabled=true;const t0=btn.textContent;btn.textContent="…";
+  try{const r=await rpc("client_dossier_pdf",{p_id:id});
+    if(!(r&&r.ok&&r.pdf_base64)){flash((r&&r.mensaje)||"Este dossier aún no está disponible.");return;}
+    const b=atob(r.pdf_base64),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+    const url=URL.createObjectURL(new Blob([u],{type:"application/pdf"}));
+    const a=document.createElement("a");a.href=url;a.download=r.filename||"Dossier.pdf";document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }catch(e){flash("No se pudo descargar. Inténtelo de nuevo.");}
+  finally{btn.disabled=false;btn.textContent=t0;}
+}
 async function pedir(id,btn){btn.disabled=true;btn.textContent="…";const r=await rpc("client_request_dossier",{p_company_id:id});if(r&&r.ok){flash(r.mensaje||"Pedido.");await load();nav('contactadas');}else{btn.disabled=false;btn.textContent="Pedir info";flash((r&&r.mensaje)||"Límite o error.");}}
 // ---- Diálogo de confirmación en la página (los visores embebidos bloquean confirm()) ----
 function confirmar(titulo,texto,si){
@@ -362,19 +380,24 @@ function confirmar(titulo,texto,si){
   });
 }
 // ---- Formulario de target ----
-let T_SECT=[];
+let T_SECT=[], T_CCAA=[];
 function tgtOpciones(){
   const cc=document.getElementById('t-ccaa'),se=document.getElementById('t-sector');
   if(cc.options.length) return;
-  cc.innerHTML='<option value="">Toda España</option>'+CAT.ccaa.map(x=>`<option value="${x.c}">${esc(x.t)}</option>`).join('');
+  cc.innerHTML='<option value="">Añadir una comunidad…</option>'+CAT.ccaa.map(x=>`<option value="${x.c}">${esc(x.t)}</option>`).join('');
   se.innerHTML='<option value="">Añadir un sector…</option>'+CAT.cnae.map(x=>`<optgroup label="${x.s} · ${esc(x.t)}"><option value="${x.s}">Toda la sección ${x.s} · ${esc(x.t)}</option>${x.d.map(d=>`<option value="${d.c}">${d.c} · ${esc(d.t)}</option>`).join('')}</optgroup>`).join('');
 }
 function tgtProvincias(sel){
-  const c=document.getElementById('t-ccaa').value, x=CAT.ccaa.find(a=>a.c===c), box=document.getElementById('t-prov-box');
-  if(!x||x.p.length<2){box.style.display='none';document.getElementById('t-prov').innerHTML='';return;}
+  // Provincias de todas las comunidades elegidas (las de una sola provincia no se listan)
+  const box=document.getElementById('t-prov-box'), prev=sel||[...document.querySelectorAll('#t-prov input:checked')].map(i=>i.value);
+  const grupos=T_CCAA.map(c=>CAT.ccaa.find(a=>a.c===c)).filter(x=>x&&x.p.length>1);
+  if(!grupos.length){box.style.display='none';document.getElementById('t-prov').innerHTML='';return;}
   box.style.display='block';
-  document.getElementById('t-prov').innerHTML=x.p.map(p=>`<label class="chk"><input type="checkbox" value="${p.c}" ${(sel||[]).includes(p.c)?'checked':''}> ${esc(p.t)}</label>`).join('');
+  document.getElementById('t-prov').innerHTML=grupos.map(x=>x.p.map(p=>`<label class="chk"><input type="checkbox" value="${p.c}" ${prev.includes(p.c)?'checked':''}> ${esc(p.t)}</label>`).join('')).join('');
 }
+function tgtCcaaChips(){document.getElementById('t-ccaas').innerHTML=T_CCAA.map(c=>`<span class="chip">${esc(CCAA_T[c]||c)}<button type="button" aria-label="Quitar comunidad" onclick="tgtDelCcaa('${c}')">×</button></span>`).join('')||'<span class="hint" style="margin:4px 0 0">Ninguna comunidad elegida: toda España.</span>';}
+function tgtAddCcaa(sel){const v=sel.value;sel.value='';if(!v||T_CCAA.includes(v))return;T_CCAA.push(v);tgtCcaaChips();tgtProvincias();tgtCambio();}
+function tgtDelCcaa(c){T_CCAA=T_CCAA.filter(x=>x!==c);tgtCcaaChips();tgtProvincias();tgtCambio();}
 function tgtChips(){document.getElementById('t-sectores').innerHTML=T_SECT.map(c=>`<span class="chip">${c.length===1?'Sección ':''}${c} · ${esc(CNAE_T[c]||'')}<button type="button" aria-label="Quitar sector" onclick="tgtDelSector('${c}')">×</button></span>`).join('')||'<span class="hint" style="margin:4px 0 0">Ningún sector elegido: todos los sectores.</span>';}
 function tgtAddSector(sel){const v=sel.value;sel.value='';if(!v||T_SECT.includes(v))return;
   // Elegir una sección entera sustituye a sus divisiones sueltas
@@ -388,8 +411,9 @@ function tgtRellenar(t){
   document.getElementById('t-metric-'+metric).checked=true;
   document.getElementById('t-min').value=t.metric?(t.min_meur??''):(t.rev_min??'');
   document.getElementById('t-max').value=t.metric?(t.max_meur??''):(t.rev_max??'');
-  let cc=t.ccaa||''; if(!cc&&t.region){const x=CAT.ccaa.find(a=>a.t===t.region);cc=x?x.c:'';}
-  document.getElementById('t-ccaa').value=cc; tgtProvincias(t.provincias||[]);
+  T_CCAA=(t.ccaas&&t.ccaas.length)?t.ccaas.slice():(t.ccaa?[t.ccaa]:[]);
+  if(!T_CCAA.length&&t.region){const x=CAT.ccaa.find(a=>a.t===t.region);if(x)T_CCAA=[x.c];}
+  tgtCcaaChips(); tgtProvincias(t.provincias||[]);
   T_SECT=(t.cnae||[]).slice(); tgtChips();
   document.getElementById('t-edad').value=t.edad_min||'';
   tgtCambio();
@@ -397,7 +421,7 @@ function tgtRellenar(t){
 function tgtLeer(){
   const metric=document.querySelector('input[name="t-metric"]:checked').value;
   return {metric, min_meur:nM(document.getElementById('t-min').value), max_meur:nM(document.getElementById('t-max').value),
-    ccaa:document.getElementById('t-ccaa').value||null,
+    ccaas:T_CCAA.slice(), ccaa:T_CCAA[0]||null,
     provincias:[...document.querySelectorAll('#t-prov input:checked')].map(i=>i.value),
     cnae:T_SECT.slice(), edad_min:nM(document.getElementById('t-edad').value)};
 }
@@ -419,7 +443,7 @@ async function pedirTarget(btn){
   if(r&&r.code==='PGRST202'){
     // Base sin actualizar todavía: se envía por la función antigua, que no valida la zona.
     const sec=q.cnae.length?q.cnae.map(c=>c+' '+(CNAE_T[c]||'')).join(' / '):'';
-    r=await rpc("client_request_target",{p_region:q.ccaa?CCAA_T[q.ccaa]+(q.provincias.length?' ('+q.provincias.map(c=>PROV_T[c]).join(', ')+')':''):'',
+    r=await rpc("client_request_target",{p_region:q.ccaas.length?q.ccaas.map(c=>CCAA_T[c]).join(', ')+(q.provincias.length?' ('+q.provincias.map(c=>PROV_T[c]).join(', ')+')':''):'',
       p_sector:[sec,q.metric==='result'?('Resultado '+rango(q.min_meur,q.max_meur)):'',q.edad_min?('DG desde '+q.edad_min+' años'):''].filter(Boolean).join(' · '),
       p_rev_min:q.metric==='revenue'?q.min_meur:null,p_rev_max:q.metric==='revenue'?q.max_meur:null});
   }
