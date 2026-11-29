@@ -16,4 +16,4 @@ Se escribe a cada empresa una sola vez por cliente, así que hacen falta ~40.000
 **Consecuencia:** el export de SABI es urgente (importación: `2026-11-29_10_import_sabi_cohortes.sql`). Las empresas nuevas tienen que pasar por el enriquecimiento del email y la aprobación antes de entrar en lote. A 100/día hacen falta ~1.600 aprobadas al mes.
 **Riesgo de entregabilidad:** pasar de 35 a 100/día desde un solo buzón conviene hacerlo de forma escalonada (ya lo está) y mirando rebotes y bajas cada semana. Si la tasa de rebote supera el 3 %, se para.
 
-Cambios preparados (sin aplicar): `supabase/pendiente/2026-11-29_11_ritmo_ma.sql` (cupo y cron de cada tramo).
+Cambio preparado (sin aplicar): `supabase/pendiente/2026-11-29_11_ritmo_ma.sql`, solo el cupo de cada tramo. El cron y el p_max del flujo los ajusta el orquestador en n8n (techo actual 54/día).
