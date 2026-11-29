@@ -1,4 +1,4 @@
--- 16 · PANEL v3. PROPUESTA, NO EJECUTADO. Requiere 06 y 15. Rama task/panel-mejoras.
+-- 16 · PANEL v3. APLICADO el 29-nov. Requiere 06 y 15. Rama task/panel-mejoras.
 --  1) Nombre comercial: clients.nombre_comercial (lo que ve el cliente arriba); clients.name sigue siendo la etiqueta interna.
 --  2) Cola: todas las empresas asignadas al cliente pendientes de envío (todas sus listas), no solo la lista principal.
 --  4) Varias comunidades: clients.target_ccaas y target_requests.ccaas (text[]); target_ccaa se mantiene (= la primera).

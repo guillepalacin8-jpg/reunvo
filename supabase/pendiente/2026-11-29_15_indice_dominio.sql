@@ -1,4 +1,4 @@
--- 15 · ARREGLO DEL «QUITAR» DEL PANEL (y de toda búsqueda de reemplazo). PROPUESTA, NO EJECUTADO.
+-- 15 · ARREGLO DEL «QUITAR» DEL PANEL (y de toda búsqueda de reemplazo). APLICADO el 29-nov.
 -- Causa: reunvo_libre_para busca por dominio con reunvo_dominio(o.domain) = …. El índice de 06 es PARCIAL
 -- (where domain is not null) y reunvo_dominio se inlinea con coalesce(), así que el planificador no puede usarlo:
 -- cada comprobación recorre con regexp las ~2.700 empresas con dueño. buscar_reemplazo tarda ~14 s y el panel

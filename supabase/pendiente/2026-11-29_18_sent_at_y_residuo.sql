@@ -1,4 +1,4 @@
--- 18 · sent_at EN LOS ENVÍOS + LIMPIEZA DE UN RESIDUO DE PRUEBA. PROPUESTA, NO EJECUTADO. Necesita el «sí» de Guillem.
+-- 18 · sent_at EN LOS ENVÍOS + LIMPIEZA DE UN RESIDUO DE PRUEBA. Limpieza (9) APLICADA el 29-nov; sent_at (10) PROPUESTA, necesita el «sí» de Guillem.
 -- 10) campaigns.sent_at está vacío en los 1.058 envíos (n8n no lo rellena). El panel no lo usa (contactadas = existe
 --     una campaña), pero sí reunvo_fijar_plazo (coalesce(sent_at, now())) y los informes. Se rellena en la base:
 --     trigger que pone sent_at al pasar a 'sent' + relleno del histórico con created_at (momento del registro, que el

@@ -1,4 +1,4 @@
--- 17 · DATOS DE PRUEBA DEL PANEL (solo el cliente Outlook (prueba), is_test). PROPUESTA, NO EJECUTADO. Requiere 16.
+-- 17 · DATOS DE PRUEBA DEL PANEL (solo el cliente Outlook (prueba), is_test). APLICADO el 29-nov. Requiere 16. Además company = 'Deale' (aplicado el 29-nov).
 --  1) Nombre comercial que ve el cliente: «Deale» (la etiqueta interna sigue siendo «Outlook (prueba)»).
 --  6) 5 empresas ficticias como «contactadas» (campaigns sent sin envío real), para ver la vista.
 begin;
