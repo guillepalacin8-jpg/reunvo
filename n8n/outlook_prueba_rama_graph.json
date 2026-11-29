@@ -1,0 +1,30 @@
+{
+  "_uso": "Cambios sobre una COPIA del flujo «Reunvo Outbound - Deale (prueba)» para el cliente Outlook (prueba). Montar inactivo. Sustituir CLIENT_ID_OUTLOOK, REMITENTE_OUTLOOK, PATRON_DESTINO e ID_SUBFLUJO_GRAPH al montarlo (no van en el repo).",
+  "cambios": [
+    { "nodo": "Configuracion Base1", "cambio": "client_id = CLIENT_ID_OUTLOOK" },
+    { "nodo": "Llamar RPC Lote Diario1", "cambio": "p_max: 5 (3 ejecuciones × 5 = 15/día)" },
+    { "nodo": "Leer Token OAuth1", "cambio": "select = access_token,gmail_email,proveedor" },
+    { "nodo": "Candado Prueba Deale", "renombrar": "Candado Prueba Outlook",
+      "jsCode": "const CLIENTE = 'CLIENT_ID_OUTLOOK';\nconst REMITENTE = 'REMITENTE_OUTLOOK';\nconst PERMITIDO = /PATRON_DESTINO/;\nconst config = $('Configuracion Base1').first().json;\nif (config.client_id !== CLIENTE) throw new Error('Candado: el client_id no es Outlook (prueba). No se envía.');\nconst tok = $json;\nconst modo = $('Cortar Si Nada Que Hacer1').first().json.modo;\nconst to = String($('✅ Validar y Construir HTML1').item.json.contact_email || '').trim().toLowerCase();\nconst r = $('Comprobar Dueño (RPC)').item.json;\nconst duenoOk = r === true || (r && (r.data === true || r.reunvo_puede_enviar === true));\nif (modo === 'envio') {\n  if (!duenoOk) throw new Error('Candado: la empresa no es de este cliente. No se envía.');\n  if (tok.proveedor !== 'microsoft') throw new Error('Candado: el cliente de prueba debe estar conectado con Microsoft.');\n  if (String(tok.gmail_email || '').toLowerCase() !== REMITENTE) throw new Error('Candado: la cuenta remitente no es la de prueba. No se envía.');\n  if (!PERMITIDO.test(to)) throw new Error('Candado: destinatario no permitido (' + to + '). No se envía.');\n}\nreturn { json: tok };" },
+    { "nodo_nuevo": {
+        "name": "¿Microsoft?", "type": "n8n-nodes-base.if", "typeVersion": 2.2,
+        "parameters": { "conditions": { "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 1 },
+          "conditions": [ { "id": "ms1", "leftValue": "={{ $('Leer Token OAuth1').item.json.proveedor }}", "rightValue": "microsoft", "operator": { "type": "string", "operation": "equals" } } ],
+          "combinator": "and" }, "options": {} } },
+      "conexion": "¿Modo Envio?1 (rama verdadera) → ¿Microsoft? ; verdadero → Enviar Graph (subflujo) ; falso → Enviar Gmail API1" },
+    { "nodo_nuevo": {
+        "name": "Enviar Graph (subflujo)", "type": "n8n-nodes-base.executeWorkflow", "typeVersion": 1.2,
+        "parameters": { "source": "database", "workflowId": { "__rl": true, "mode": "id", "value": "ID_SUBFLUJO_GRAPH" }, "mode": "each",
+          "workflowInputs": { "mappingMode": "defineBelow", "value": {
+            "client_id": "={{ $('Configuracion Base1').first().json.client_id }}",
+            "to": "={{ $('✅ Validar y Construir HTML1').item.json.contact_email }}",
+            "subject": "={{ $('Generar Email Template1').item.json.email_subject }}",
+            "html": "={{ $('Generar Email Template1').item.json.email_body }}",
+            "pdf_base64": "={{ $('Generar Email Template1').item.json.pdf_base64 }}",
+            "filename": "={{ $('Leer Cliente1').first().json.adjunto_prefijo + $('Generar Email Template1').item.json.company_name.replace(/\\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'') + '.pdf' }}" } },
+          "options": { "waitForSubWorkflow": true } } },
+      "conexion": "Enviar Graph (subflujo) → Parsear Respuesta Gmail1 (devuelve {ok:true,id:null}; gmail_draft_id queda nulo)" }
+  ],
+  "sin_cambios": [ "Comprobar Dueño (RPC)", "Verificar Insert Campaign", "Marcar Como Procesada1", "Construir MIME con PDF1 (solo lo usa la rama Gmail)" ],
+  "disparo": "Durante la prueba, manual (Inicio manual). Si se programa: cron */20 9 * * 1-4 (3 ejecuciones) con p_max 5."
+}
