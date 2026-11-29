@@ -1,0 +1,144 @@
+{
+  "name": "Reunvo Microsoft Enviar (subflujo)",
+  "settings": { "executionOrder": "v1", "saveDataSuccessExecution": "none" },
+  "nodes": [
+    {
+      "id": "e-trigger", "name": "Entrada", "type": "n8n-nodes-base.executeWorkflowTrigger", "typeVersion": 1.1, "position": [200, 300],
+      "parameters": { "workflowInputs": { "values": [
+        { "name": "client_id" }, { "name": "to" }, { "name": "subject" }, { "name": "html" }, { "name": "pdf_base64" }, { "name": "filename" } ] } }
+    },
+    {
+      "id": "e-lease", "name": "Pedir_Concesion", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [420, 300],
+      "notes": "reunvo_token_lease (SQL 05): serializa el refresco por cliente. Si otra ejecución tiene la concesión devuelve false y el subflujo falla (fallo cerrado; la empresa queda para la siguiente tanda).",
+      "retryOnFail": true, "maxTries": 5, "waitBetweenTries": 3000,
+      "parameters": {
+        "method": "POST", "url": "https://quywrltqzoyyorbsuiwc.supabase.co/rest/v1/rpc/reunvo_token_lease",
+        "authentication": "predefinedCredentialType", "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Content-Type", "value": "application/json" }, { "name": "Accept-Encoding", "value": "identity" } ] },
+        "sendBody": true, "contentType": "raw", "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ p_client: $('Entrada').first().json.client_id, p_segundos: 60 }) }}",
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "credentials": { "supabaseApi": { "id": "HEVwLmnG8ymtxV74", "name": "Supabase Reunvo (service_role)" } }
+    },
+    {
+      "id": "e-lease-ok", "name": "Concesion_OK", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [640, 300],
+      "parameters": { "mode": "runOnceForAllItems", "jsCode": "const r = $input.first().json; const ok = r === true || (r && (r.data === true || r.reunvo_token_lease === true));\nif (!ok) throw new Error('refresco_ocupado: otra ejecución está refrescando este token');\nreturn [{ json: { ok: true } }];" }
+    },
+    {
+      "id": "e-read", "name": "Leer_Token", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [860, 300],
+      "parameters": {
+        "url": "https://quywrltqzoyyorbsuiwc.supabase.co/rest/v1/client_tokens", "authentication": "predefinedCredentialType", "nodeCredentialType": "supabaseApi",
+        "sendQuery": true, "queryParameters": { "parameters": [
+          { "name": "client_id", "value": "=eq.{{ $('Entrada').first().json.client_id }}" }, { "name": "proveedor", "value": "eq.microsoft" },
+          { "name": "select", "value": "refresh_token,gmail_email,estado" } ] },
+        "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Accept", "value": "application/vnd.pgrst.object+json" }, { "name": "Accept-Encoding", "value": "identity" } ] },
+        "options": { "response": { "response": { "responseFormat": "json" } } }
+      },
+      "credentials": { "supabaseApi": { "id": "HEVwLmnG8ymtxV74", "name": "Supabase Reunvo (service_role)" } }
+    },
+    {
+      "id": "e-refresh", "name": "Refrescar", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1080, 300],
+      "notes": "Misma credencial Custom Auth que el alta (client_id + client_secret en el cuerpo).",
+      "parameters": {
+        "method": "POST", "url": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+        "authentication": "genericCredentialType", "genericAuthType": "httpCustomAuth",
+        "sendBody": true, "contentType": "form-urlencoded", "bodyParameters": { "parameters": [
+          { "name": "grant_type", "value": "refresh_token" },
+          { "name": "refresh_token", "value": "={{ $json.refresh_token }}" },
+          { "name": "scope", "value": "openid email offline_access https://graph.microsoft.com/Mail.Send" } ] },
+        "options": { "response": { "response": { "neverError": true, "responseFormat": "json" } } }
+      },
+      "credentials": { "httpCustomAuth": { "id": "CREAR", "name": "Microsoft Entra Reunvo" } }
+    },
+    {
+      "id": "e-eval", "name": "Evaluar_Refresco", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1300, 300],
+      "parameters": { "mode": "runOnceForAllItems", "jsCode": "const r = $input.first().json; const prev = $('Leer_Token').first().json;\nconst caducado = ['invalid_grant','interaction_required','consent_required'].includes(r && r.error);\nif (!r || r.error || !r.access_token) return [{ json: { ok: false, caducado, error: (r && r.error) || 'sin_respuesta' } }];\nreturn [{ json: { ok: true, access_token: r.access_token, fila: { refresh_token: r.refresh_token || prev.refresh_token, estado: 'ok', updated_at: new Date().toISOString() } } }];" }
+    },
+    {
+      "id": "e-if-ok", "name": "Refresco_OK", "type": "n8n-nodes-base.if", "typeVersion": 2.2, "position": [1520, 300],
+      "parameters": { "conditions": { "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+        "conditions": [ { "id": "r1", "leftValue": "={{ $json.ok }}", "rightValue": true, "operator": { "type": "boolean", "operation": "true", "singleValue": true } } ],
+        "combinator": "and" } }
+    },
+    {
+      "id": "e-save", "name": "Guardar_Token_Rotado", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1740, 200],
+      "notes": "Se guarda el refresh_token rotado ANTES de usar el access token.",
+      "parameters": {
+        "method": "PATCH", "url": "=https://quywrltqzoyyorbsuiwc.supabase.co/rest/v1/client_tokens?client_id=eq.{{ $('Entrada').first().json.client_id }}&proveedor=eq.microsoft",
+        "authentication": "predefinedCredentialType", "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Content-Type", "value": "application/json" }, { "name": "Prefer", "value": "return=minimal" } ] },
+        "sendBody": true, "contentType": "raw", "rawContentType": "application/json", "body": "={{ JSON.stringify($json.fila) }}", "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": "HEVwLmnG8ymtxV74", "name": "Supabase Reunvo (service_role)" } }
+    },
+    {
+      "id": "e-release1", "name": "Soltar_Concesion", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1960, 200],
+      "parameters": {
+        "method": "POST", "url": "https://quywrltqzoyyorbsuiwc.supabase.co/rest/v1/rpc/reunvo_token_soltar",
+        "authentication": "predefinedCredentialType", "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Content-Type", "value": "application/json" } ] },
+        "sendBody": true, "contentType": "raw", "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ p_client: $('Entrada').first().json.client_id }) }}", "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": "HEVwLmnG8ymtxV74", "name": "Supabase Reunvo (service_role)" } }
+    },
+    {
+      "id": "e-send", "name": "Enviar_Graph", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [2180, 200],
+      "notes": "POST /me/sendMail: 202 sin cuerpo. Copia en Enviados. El PDF va como fileAttachment (límite de la petición: 4 MB).",
+      "parameters": {
+        "method": "POST", "url": "https://graph.microsoft.com/v1.0/me/sendMail",
+        "sendHeaders": true, "headerParameters": { "parameters": [
+          { "name": "Authorization", "value": "=Bearer {{ $('Evaluar_Refresco').first().json.access_token }}" },
+          { "name": "Content-Type", "value": "application/json" } ] },
+        "sendBody": true, "contentType": "raw", "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ message: { subject: $('Entrada').first().json.subject, body: { contentType: 'HTML', content: $('Entrada').first().json.html }, toRecipients: [ { emailAddress: { address: $('Entrada').first().json.to } } ], attachments: $('Entrada').first().json.pdf_base64 ? [ { '@odata.type': '#microsoft.graph.fileAttachment', name: $('Entrada').first().json.filename, contentType: 'application/pdf', contentBytes: $('Entrada').first().json.pdf_base64 } ] : [] }, saveToSentItems: true }) }}",
+        "options": { "response": { "response": { "fullResponse": true, "neverError": true } } }
+      }
+    },
+    {
+      "id": "e-result", "name": "Resultado", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [2400, 200],
+      "parameters": { "mode": "runOnceForAllItems", "jsCode": "const r = $input.first().json; const code = r.statusCode;\nif (code !== 202) throw new Error('graph_' + code + ': ' + JSON.stringify(r.body || {}).slice(0, 300));\nreturn [{ json: { ok: true, id: null, proveedor: 'microsoft' } }];" }
+    },
+    {
+      "id": "e-caduca", "name": "Marcar_Caducada", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1740, 420],
+      "parameters": {
+        "method": "POST", "url": "https://quywrltqzoyyorbsuiwc.supabase.co/rest/v1/rpc/reunvo_token_estado",
+        "authentication": "predefinedCredentialType", "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Content-Type", "value": "application/json" } ] },
+        "sendBody": true, "contentType": "raw", "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ p_client: $('Entrada').first().json.client_id, p_estado: $('Evaluar_Refresco').first().json.caducado ? 'caducada' : 'ok' }) }}", "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": "HEVwLmnG8ymtxV74", "name": "Supabase Reunvo (service_role)" } }
+    },
+    {
+      "id": "e-release2", "name": "Soltar_y_Fallar", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1960, 420],
+      "parameters": {
+        "method": "POST", "url": "https://quywrltqzoyyorbsuiwc.supabase.co/rest/v1/rpc/reunvo_token_soltar",
+        "authentication": "predefinedCredentialType", "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Content-Type", "value": "application/json" } ] },
+        "sendBody": true, "contentType": "raw", "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ p_client: $('Entrada').first().json.client_id }) }}", "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": "HEVwLmnG8ymtxV74", "name": "Supabase Reunvo (service_role)" } }
+    },
+    {
+      "id": "e-fail", "name": "Error_Refresco", "type": "n8n-nodes-base.stopAndError", "typeVersion": 1, "position": [2180, 420],
+      "parameters": { "errorMessage": "={{ 'microsoft_refresco: ' + $('Evaluar_Refresco').first().json.error + ($('Evaluar_Refresco').first().json.caducado ? ' (conexión caducada: el cliente debe reconectar)' : '') }}" }
+    }
+  ],
+  "connections": {
+    "Entrada": { "main": [ [ { "node": "Pedir_Concesion", "type": "main", "index": 0 } ] ] },
+    "Pedir_Concesion": { "main": [ [ { "node": "Concesion_OK", "type": "main", "index": 0 } ] ] },
+    "Concesion_OK": { "main": [ [ { "node": "Leer_Token", "type": "main", "index": 0 } ] ] },
+    "Leer_Token": { "main": [ [ { "node": "Refrescar", "type": "main", "index": 0 } ] ] },
+    "Refrescar": { "main": [ [ { "node": "Evaluar_Refresco", "type": "main", "index": 0 } ] ] },
+    "Evaluar_Refresco": { "main": [ [ { "node": "Refresco_OK", "type": "main", "index": 0 } ] ] },
+    "Refresco_OK": { "main": [ [ { "node": "Guardar_Token_Rotado", "type": "main", "index": 0 } ], [ { "node": "Marcar_Caducada", "type": "main", "index": 0 } ] ] },
+    "Guardar_Token_Rotado": { "main": [ [ { "node": "Soltar_Concesion", "type": "main", "index": 0 } ] ] },
+    "Soltar_Concesion": { "main": [ [ { "node": "Enviar_Graph", "type": "main", "index": 0 } ] ] },
+    "Enviar_Graph": { "main": [ [ { "node": "Resultado", "type": "main", "index": 0 } ] ] },
+    "Marcar_Caducada": { "main": [ [ { "node": "Soltar_y_Fallar", "type": "main", "index": 0 } ] ] },
+    "Soltar_y_Fallar": { "main": [ [ { "node": "Error_Refresco", "type": "main", "index": 0 } ] ] }
+  }
+}

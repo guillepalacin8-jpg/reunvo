@@ -1,0 +1,127 @@
+{
+  "name": "Reunvo OAuth Microsoft",
+  "settings": { "executionOrder": "v1", "saveDataSuccessExecution": "none", "saveManualExecutions": false },
+  "nodes": [
+    {
+      "id": "ms-start", "name": "Webhook_Start_MS", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [240, 200],
+      "parameters": { "httpMethod": "GET", "path": "auth/ms/start", "responseMode": "responseNode", "options": {} }
+    },
+    {
+      "id": "ms-lookup", "name": "Lookup_Client", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [460, 200], "alwaysOutputData": true,
+      "parameters": {
+        "url": "https://quywrltqzoyyorbsuiwc.supabase.co/rest/v1/clients", "authentication": "predefinedCredentialType", "nodeCredentialType": "supabaseApi",
+        "sendQuery": true, "queryParameters": { "parameters": [
+          { "name": "panel_token", "value": "=eq.{{ ($json.query.t || '').replace(/[^a-f0-9]/gi, '') || 'x' }}" },
+          { "name": "select", "value": "id" }, { "name": "limit", "value": "1" } ] },
+        "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Accept-Encoding", "value": "identity" } ] }, "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": "HEVwLmnG8ymtxV74", "name": "Supabase Reunvo (service_role)" } }
+    },
+    {
+      "id": "ms-check-client", "name": "Check_Client", "type": "n8n-nodes-base.if", "typeVersion": 2.2, "position": [680, 200],
+      "parameters": { "conditions": { "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+        "conditions": [ { "id": "c1", "leftValue": "={{ $json.id }}", "rightValue": "", "operator": { "type": "string", "operation": "notEmpty", "singleValue": true } } ],
+        "combinator": "and" } }
+    },
+    {
+      "id": "ms-create-state", "name": "Create_State", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [900, 140],
+      "parameters": {
+        "method": "POST", "url": "https://quywrltqzoyyorbsuiwc.supabase.co/rest/v1/oauth_states", "authentication": "predefinedCredentialType", "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Prefer", "value": "return=representation" }, { "name": "Accept-Encoding", "value": "identity" } ] },
+        "sendBody": true, "specifyBody": "json", "jsonBody": "={{ JSON.stringify({ client_id: $('Lookup_Client').first().json.id }) }}", "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": "HEVwLmnG8ymtxV74", "name": "Supabase Reunvo (service_role)" } }
+    },
+    {
+      "id": "ms-build-url", "name": "Build_Auth_URL", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1120, 140],
+      "parameters": { "mode": "runOnceForAllItems", "jsCode": "// Contrato: n8n/microsoft/graph.js. El client_id de Entra no es secreto; va en la nota del nodo y aqui.\nconst CLIENT_ID = 'PEGAR_ID_APLICACION_ENTRA';\nconst REDIRECT = 'https://guillepalacin1.app.n8n.cloud/webhook/auth/ms/callback';\nconst SCOPES = 'openid email offline_access https://graph.microsoft.com/Mail.Send';\nconst r = $input.first().json; const st = Array.isArray(r) ? r[0] : r;\nif (!st || !/^[a-f0-9]{64}$/.test(st.code || '')) throw new Error('state_no_creado');\nconst q = new URLSearchParams({ client_id: CLIENT_ID, response_type: 'code', redirect_uri: REDIRECT, response_mode: 'query', scope: SCOPES, state: st.code, prompt: 'select_account' });\nreturn [{ json: { oauthUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize?' + q.toString() } }];" }
+    },
+    {
+      "id": "ms-redirect", "name": "Respond_Redirect", "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.1, "position": [1340, 140],
+      "parameters": { "respondWith": "redirect", "redirectURL": "={{ $json.oauthUrl }}", "options": {} }
+    },
+    {
+      "id": "ms-bad-link", "name": "Respond_Enlace_No_Valido", "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.1, "position": [900, 300],
+      "parameters": { "respondWith": "text", "responseBody": "<html><head><meta charset='UTF-8'></head><body style='font-family:sans-serif;padding:2rem'><h2>Enlace no válido</h2><p>Compruebe que ha copiado el enlace completo de su invitación.<br>Si el problema persiste, escríbanos a <a href='mailto:gp@reunvo.com'>gp@reunvo.com</a></p></body></html>", "options": { "responseCode": 400, "responseHeaders": { "entries": [ { "name": "Content-Type", "value": "text/html; charset=utf-8" } ] } } }
+    },
+    {
+      "id": "ms-callback", "name": "Webhook_Callback_MS", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [240, 560],
+      "parameters": { "httpMethod": "GET", "path": "auth/ms/callback", "responseMode": "responseNode", "options": {} }
+    },
+    {
+      "id": "ms-check-params", "name": "Check_Callback_Params", "type": "n8n-nodes-base.if", "typeVersion": 2.2, "position": [460, 560],
+      "parameters": { "conditions": { "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+        "conditions": [
+          { "id": "p1", "leftValue": "={{ $json.query.code }}", "rightValue": "", "operator": { "type": "string", "operation": "notEmpty", "singleValue": true } },
+          { "id": "p2", "leftValue": "={{ $json.query.state }}", "rightValue": "^[a-f0-9]{64}$", "operator": { "type": "string", "operation": "regex" } },
+          { "id": "p3", "leftValue": "={{ $json.query.error || '' }}", "rightValue": "", "operator": { "type": "string", "operation": "empty", "singleValue": true } } ],
+        "combinator": "and" } }
+    },
+    {
+      "id": "ms-consume", "name": "Consume_State", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [680, 500], "alwaysOutputData": true,
+      "parameters": {
+        "method": "DELETE", "url": "={{ 'https://quywrltqzoyyorbsuiwc.supabase.co/rest/v1/oauth_states?code=eq.' + encodeURIComponent($json.query.state) + '&expires_at=gt.' + encodeURIComponent(new Date().toISOString()) }}",
+        "authentication": "predefinedCredentialType", "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Prefer", "value": "return=representation" }, { "name": "Accept-Encoding", "value": "identity" } ] }, "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": "HEVwLmnG8ymtxV74", "name": "Supabase Reunvo (service_role)" } }
+    },
+    {
+      "id": "ms-check-state", "name": "Check_State_Consumed", "type": "n8n-nodes-base.if", "typeVersion": 2.2, "position": [900, 500],
+      "parameters": { "conditions": { "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose" },
+        "conditions": [ { "id": "s1", "leftValue": "={{ $json.client_id }}", "rightValue": "", "operator": { "type": "string", "operation": "notEmpty", "singleValue": true } } ],
+        "combinator": "and" } }
+    },
+    {
+      "id": "ms-exchange", "name": "Exchange_Token", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1120, 440],
+      "notes": "El secreto NO va aquí: credencial «Microsoft Entra Reunvo» de tipo Custom Auth con {\"body\":{\"client_id\":\"...\",\"client_secret\":\"...\"}}. Si la credencial no se fusiona con un cuerpo form-urlencoded, ver docs/flujos_microsoft.md (plan B).",
+      "parameters": {
+        "method": "POST", "url": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+        "authentication": "genericCredentialType", "genericAuthType": "httpCustomAuth",
+        "sendBody": true, "contentType": "form-urlencoded", "bodyParameters": { "parameters": [
+          { "name": "grant_type", "value": "authorization_code" },
+          { "name": "code", "value": "={{ $('Webhook_Callback_MS').first().json.query.code }}" },
+          { "name": "redirect_uri", "value": "https://guillepalacin1.app.n8n.cloud/webhook/auth/ms/callback" },
+          { "name": "scope", "value": "openid email offline_access https://graph.microsoft.com/Mail.Send" } ] },
+        "options": { "response": { "response": { "neverError": true, "responseFormat": "json" } } }
+      },
+      "credentials": { "httpCustomAuth": { "id": "CREAR", "name": "Microsoft Entra Reunvo" } }
+    },
+    {
+      "id": "ms-row", "name": "Construir_Fila", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1340, 440],
+      "parameters": { "mode": "runOnceForAllItems", "jsCode": "// = tokenRow() de graph.js. No se guarda access_token; token_expiry nulo (el refresco de Google lo ignora).\nconst r = $input.first().json;\nif (!r || r.error || !r.access_token || !r.refresh_token) throw new Error('token_error:' + (r && r.error || 'sin_refresh_token'));\nfunction emailDe(idt) { const p = String(idt || '').split('.'); if (p.length !== 3) return null;\n  try { const c = JSON.parse(Buffer.from(p[1].replace(/-/g,'+').replace(/_/g,'/'), 'base64').toString('utf8')); return c.email || c.preferred_username || null; } catch { return null; } }\nconst email = emailDe(r.id_token);\nif (!email) throw new Error('sin_email_en_id_token');\nconst st = $('Consume_State').first().json; const s = Array.isArray(st) ? st[0] : st;\nreturn [{ json: { client_id: s.client_id, proveedor: 'microsoft', estado: 'ok', refresh_token: r.refresh_token, access_token: null, token_expiry: null, gmail_email: email.toLowerCase(), updated_at: new Date().toISOString() } }];" }
+    },
+    {
+      "id": "ms-save", "name": "Save_Token", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1560, 440],
+      "parameters": {
+        "method": "POST", "url": "https://quywrltqzoyyorbsuiwc.supabase.co/rest/v1/client_tokens?on_conflict=client_id",
+        "authentication": "predefinedCredentialType", "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true, "headerParameters": { "parameters": [ { "name": "Prefer", "value": "resolution=merge-duplicates,return=minimal" }, { "name": "Accept-Encoding", "value": "identity" } ] },
+        "sendBody": true, "specifyBody": "json", "jsonBody": "={{ JSON.stringify($json) }}", "options": {}
+      },
+      "credentials": { "supabaseApi": { "id": "HEVwLmnG8ymtxV74", "name": "Supabase Reunvo (service_role)" } }
+    },
+    {
+      "id": "ms-ok", "name": "Respond_Success", "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.1, "position": [1780, 440],
+      "parameters": { "respondWith": "redirect", "redirectURL": "https://reunvo.com/conectado.html", "options": {} }
+    },
+    {
+      "id": "ms-expired", "name": "Respond_Expired", "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.1, "position": [1120, 680],
+      "parameters": { "respondWith": "text", "responseBody": "<html><head><meta charset='UTF-8'></head><body style='font-family:sans-serif;padding:2rem'><h2>Enlace caducado o no válido.</h2><p>Vuelva a abrir el enlace desde su correo.</p></body></html>", "options": { "responseCode": 400, "responseHeaders": { "entries": [ { "name": "Content-Type", "value": "text/html; charset=utf-8" } ] } } }
+    }
+  ],
+  "connections": {
+    "Webhook_Start_MS": { "main": [ [ { "node": "Lookup_Client", "type": "main", "index": 0 } ] ] },
+    "Lookup_Client": { "main": [ [ { "node": "Check_Client", "type": "main", "index": 0 } ] ] },
+    "Check_Client": { "main": [ [ { "node": "Create_State", "type": "main", "index": 0 } ], [ { "node": "Respond_Enlace_No_Valido", "type": "main", "index": 0 } ] ] },
+    "Create_State": { "main": [ [ { "node": "Build_Auth_URL", "type": "main", "index": 0 } ] ] },
+    "Build_Auth_URL": { "main": [ [ { "node": "Respond_Redirect", "type": "main", "index": 0 } ] ] },
+    "Webhook_Callback_MS": { "main": [ [ { "node": "Check_Callback_Params", "type": "main", "index": 0 } ] ] },
+    "Check_Callback_Params": { "main": [ [ { "node": "Consume_State", "type": "main", "index": 0 } ], [ { "node": "Respond_Expired", "type": "main", "index": 0 } ] ] },
+    "Consume_State": { "main": [ [ { "node": "Check_State_Consumed", "type": "main", "index": 0 } ] ] },
+    "Check_State_Consumed": { "main": [ [ { "node": "Exchange_Token", "type": "main", "index": 0 } ], [ { "node": "Respond_Expired", "type": "main", "index": 0 } ] ] },
+    "Exchange_Token": { "main": [ [ { "node": "Construir_Fila", "type": "main", "index": 0 } ] ] },
+    "Construir_Fila": { "main": [ [ { "node": "Save_Token", "type": "main", "index": 0 } ] ] },
+    "Save_Token": { "main": [ [ { "node": "Respond_Success", "type": "main", "index": 0 } ] ] }
+  }
+}
