@@ -5,7 +5,8 @@
 const REUNVO = {
   SUPABASE_URL: "https://quywrltqzoyyorbsuiwc.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_2Ez2QOHdDenElF9uXynjDQ_Irz0Mhqp",
-  OAUTH_START_URL: "https://guillepalacin1.app.n8n.cloud/webhook/auth/start"
+  OAUTH_START_URL: "https://guillepalacin1.app.n8n.cloud/webhook/auth/start",
+  OAUTH_MS_START_URL: "https://guillepalacin1.app.n8n.cloud/webhook/auth/ms/start"
 };
 
 /* ---------- Token del cliente ----------

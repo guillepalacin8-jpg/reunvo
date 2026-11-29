@@ -28,17 +28,19 @@
 
   <section data-app>
     <p class="eyebrow">Paso único</p>
-    <h1>Conecte su cuenta de Google.</h1>
-    <p class="lead">Le llevaremos a Google para que autorice a Reunvo a enviar correo en su nombre, desde su propia dirección. Nada más.</p>
+    <h1>Conecte su correo.</h1>
+    <p class="lead">Elija Google (Gmail) o Microsoft (Outlook / Microsoft 365). Le llevaremos a su proveedor para que autorice a Reunvo a enviar correo en su nombre, desde su propia dirección. Nada más.</p>
 
     <div class="aviso">
       <h2>Qué verá a continuación</h2>
-      <p>Google le pedirá que elija su cuenta y confirme un único permiso: enviar correo en su nombre. Nada más. Pulse <b>Permitir</b> y volverá aquí.</p>
+      <p>Su proveedor le pedirá que elija su cuenta y confirme el permiso de enviar correo en su nombre. Pulse <b>Permitir</b> (o <b>Aceptar</b>) y volverá aquí.</p>
+      <p>Con Microsoft verá además dos permisos de acceso (iniciar sesión y mantener el acceso); ninguno da acceso a su correo. Los mensajes enviados quedan en su carpeta <b>Enviados</b>.</p>
     </div>
 
-    <button class="btn btn--block" id="btn-google">Continuar a Google</button>
+    <button class="btn btn--block" id="btn-google">Continuar con Google (Gmail)</button>
+    <button class="btn btn--block" id="btn-microsoft" style="margin-top:10px">Continuar con Microsoft (Outlook / Microsoft 365)</button>
 
-    <p class="contacto">Solo pedimos un permiso: enviar correo en su nombre (gmail.send). Es el permiso más estrecho que existe para esto. No da acceso a su bandeja de entrada, así que no podemos leer su correo aunque quisiéramos.<br>
+    <p class="contacto">Sobre su correo solo pedimos un permiso: enviar en su nombre (gmail.send en Google, Mail.Send en Microsoft). Es el permiso más estrecho que existe para esto. No da acceso a su bandeja de entrada, así que no podemos leer su correo aunque quisiéramos.<br>
     ¿Prefiere hacerlo acompañado? Llámenos y lo hacemos juntos en dos minutos: <a href="mailto:gp@reunvo.com">gp@reunvo.com</a></p>
   </section>
 
@@ -52,6 +54,9 @@
   propagarToken(t);
   document.getElementById("btn-google").addEventListener("click", () => {
     location.href = REUNVO.OAUTH_START_URL + "?t=" + encodeURIComponent(t);
+  });
+  document.getElementById("btn-microsoft").addEventListener("click", () => {
+    location.href = REUNVO.OAUTH_MS_START_URL + "?t=" + encodeURIComponent(t);
   });
 })();
 </script>
