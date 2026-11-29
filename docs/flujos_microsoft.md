@@ -36,7 +36,7 @@ Devuelve `{ok:true, id:null}`: con Graph no hay id de mensaje y `campaigns.gmail
 2. Los flujos de Gmail deben leer `client_tokens` con `proveedor=eq.google` (Token Refresh, Outbound). Con token_expiry nulo el refresco ya no toca las de Microsoft, pero el Outbound sí leería la fila.
 3. Entra: app multiinquilino con cuentas personales, la URI de arriba, permisos `Mail.Send openid email offline_access`. El secreto va solo a la credencial de n8n.
 4. Credencial n8n «Microsoft Entra Reunvo» de tipo **Custom Auth**: `{"body":{"client_id":"<id>","client_secret":"<secreto>"}}`.
-   Plan B si Custom Auth no se fusiona con un cuerpo form-urlencoded: cambiar el cuerpo a «Raw» con `Content-Type: application/x-www-form-urlencoded` y meter el secreto con una credencial de tipo Header no sirve (el token endpoint lo quiere en el cuerpo). Alternativa válida: `client_secret` en la credencial y el nodo con «Generic Credential» → Custom Auth con `qs` no (Entra lo rechaza en la query). Si falla, avisar: se resuelve con un subflujo que lea el secreto de las credenciales.
+   Antes de la primera alta, comprobar en una ejecución de prueba que el canje llega con `client_secret` en el cuerpo. Si Custom Auth no lo añade a un cuerpo form-urlencoded, el plan B es un nodo Code que arme el cuerpo con `this.getCredentials('httpCustomAuth')`. El secreto nunca va en los parámetros del nodo.
 5. Un cliente de prueba (is_test) «Outlook (prueba)» con su fila en `workflow_cliente`: escritura en producción, necesita el «sí».
 
 ## Límites de Microsoft
