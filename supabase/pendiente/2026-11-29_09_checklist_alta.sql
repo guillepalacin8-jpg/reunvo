@@ -1,4 +1,4 @@
--- 09 · CHECKLIST DE ALTA UNIVERSAL. PROPUESTA, NO EJECUTADO. Solo crea una función de lectura (no escribe datos).
+-- 09 · CHECKLIST DE ALTA UNIVERSAL. APLICADO el 29-nov. Solo crea una función de lectura (no escribe datos).
 -- reunvo_checklist_alta(token_admin, client_id) → una fila por punto: orden, bloque, punto, donde, como, estado, detalle.
 -- estado ∈ OK | FALTA | NO APLICA. Uso interno (token de admin): nunca se muestra al cliente.
 -- Requiere 06 (reunvo_libre_para). Lee client_tokens.proveedor si existe (05), si no asume 'google'.

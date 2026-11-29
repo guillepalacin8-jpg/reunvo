@@ -1,4 +1,4 @@
--- 10 · IMPORTACIÓN DE SABI CON DUEÑO AL CARGAR + COHORTES PARA MEDIR RESPUESTA. PROPUESTA, NO EJECUTADO.
+-- 10 · IMPORTACIÓN DE SABI CON DUEÑO AL CARGAR + COHORTES PARA MEDIR RESPUESTA. APLICADO el 29-nov.
 -- Uso:
 --  1) Cargar el CSV de SABI en public.import_sabi (editor de tablas de Supabase → Import CSV), con una etiqueta
 --     común en `lote` (p. ej. 'sabi_ma_2026-12'). Importes en MILES de euros, igual que companies.revenue_eur.
@@ -110,13 +110,14 @@ create or replace view public.reunvo_respuesta_segmento with (security_invoker =
          case when co.shareholder_first is null and co.shareholder_last is null then 'desconocido'
               when accionista_es_sociedad(co.shareholder_first, co.shareholder_last) then 'sociedad' else 'persona_fisica' end propietario,
          count(distinct ca.company_id) enviadas,
-         count(distinct er.company_id) respondieron,
-         count(distinct er.company_id) filter (where er.reply_class in ('interesado','positivo','positive','interested')) positivas,
-         round(100.0 * count(distinct er.company_id) / nullif(count(distinct ca.company_id),0), 1) tasa_respuesta_pct
+         count(distinct er.company_id) filter (where er.reply_class is distinct from 'autorespuesta') respondieron,
+         count(distinct er.company_id) filter (where er.reply_class in ('vende_interesado','compra_interesado','vende_futuro')) positivas,
+         round(100.0 * count(distinct er.company_id) filter (where er.reply_class is distinct from 'autorespuesta')
+               / nullif(count(distinct ca.company_id),0), 1) tasa_respuesta_pct
     from campaigns ca
     join companies co on co.id = ca.company_id
     left join cohortes ch on ch.id = co.cohorte_id
-    left join email_replies er on er.company_id = ca.company_id and er.client_id::text = ca.client_id
+    left join email_replies er on er.company_id = ca.company_id and (er.client_id is null or er.client_id::text = ca.client_id)  -- client_id va vacío en email_replies
    where ca.status = 'sent'
    group by 1,2,3,4;
 revoke all on public.reunvo_respuesta_segmento from anon, authenticated;

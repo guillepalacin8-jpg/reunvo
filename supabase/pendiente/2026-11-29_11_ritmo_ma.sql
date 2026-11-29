@@ -1,4 +1,4 @@
--- 11 · RITMO DE M&A: CUPO DIARIO (clients.emails_per_day). PREPARADO, NO EJECUTADO.
+-- 11 · RITMO DE M&A: CUPO DIARIO (clients.emails_per_day). Tramo A (50/día) APLICADO el 29-nov; B y C pendientes de su fecha.
 -- Cada bloque necesita el «sí» de Guillem en su momento. El cron y el p_max del flujo los ajusta el orquestador
 -- en n8n (con p_max 9 × 6 ejecuciones el techo es 54: basta para 50; para 75 y 100 hay que ampliarlo antes).
 -- Cola por lote: reunvo_crear_lote usa emails_per_day × cola_objetivo_dias (20) → 1.000 / 1.500 / 2.000.
