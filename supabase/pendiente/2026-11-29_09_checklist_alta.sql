@@ -8,7 +8,7 @@ CREATE OR REPLACE FUNCTION public.reunvo_checklist_alta(p_token text, p_client_i
  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public'
 AS $function$
 declare c clients%rowtype; t jsonb; v_wf int; v_borr int; v_env int; v_lista int; v_conf int; v_eleg int; v_obj int;
-        v_prov text; v_pausa boolean;
+        v_prov text; v_pausa boolean; v_dom text; v_baja int;
 begin
   if not reunvo_es_admin(p_token) then raise exception 'unauthorized'; end if;
   select * into c from clients where id = p_client_id;
@@ -23,6 +23,9 @@ begin
   v_obj := coalesce(c.emails_per_day,10) * coalesce(c.cola_objetivo_dias,20);
   select count(*) into v_eleg from (select 1 from companies co where reunvo_elegible(co, c) limit v_obj) x;
   v_pausa := reunvo_pausa_global();
+  v_dom := lower(split_part(coalesce(t->>'gmail_email',''), '@', 2));
+  select count(*) into v_baja from companies co
+   where co.status = 'unsubscribed' and exists (select 1 from campaigns ca where ca.company_id = co.id and ca.client_id = c.id::text);
 
   return query values
   (1,'Correo','Asunto','clients.email_asunto','panel admin / SELECT',
@@ -78,7 +81,20 @@ begin
   (22,'Control','Estado del cliente','clients.status, is_test, envio_pausado','reunvo_activar_cliente',
      case when c.status='active' and not coalesce(c.envio_pausado,false) then 'OK' else 'FALTA' end,
      format('status %s%s%s', c.status, case when c.is_test then ', prueba' else '' end,
-            case when v_pausa then ', pausa global activa' else '' end));
+            case when v_pausa then ', pausa global activa' else '' end)),
+  (23,'Envío','Baja (List-Unsubscribe)','companies.status = unsubscribed (flujo n8n /track/unsub)','pulsar la baja en un envío de prueba (+slug)',
+     case when v_baja > 0 then 'OK' else 'FALTA' end,
+     case when v_baja > 0 then format('%s bajas registradas de sus envíos', v_baja)
+          else 'Sin bajas registradas: probar el enlace con una dirección de prueba y ver status = unsubscribed' end),
+  (24,'Envío','Entregabilidad del remitente','client_tokens.gmail_email + proveedor','dominio vs proveedor; dominio propio: MX/SPF/DKIM a mano',
+     case when v_dom = '' or v_prov is null then 'FALTA'
+          when v_prov = 'google' and v_dom in ('gmail.com','googlemail.com') then 'OK'
+          when v_prov = 'microsoft' and v_dom in ('outlook.com','outlook.es','hotmail.com','hotmail.es','live.com','live.es','msn.com') then 'OK'
+          else 'FALTA' end,
+     case when v_prov = 'google' and v_dom in ('outlook.com','outlook.es','hotmail.com','hotmail.es','live.com','live.es','msn.com') then 'Dirección de Microsoft conectada como Google: no pasa'
+          when v_prov = 'microsoft' and v_dom in ('gmail.com','googlemail.com') then 'Dirección de Gmail conectada como Microsoft: no pasa'
+          when v_dom <> '' and v_dom not in ('gmail.com','googlemail.com','outlook.com','outlook.es','hotmail.com','hotmail.es','live.com','live.es','msn.com')
+            then format('Dominio propio (%s): comprobar que su correo está en %s (MX) y SPF/DKIM', v_dom, coalesce(v_prov,'—')) end);
 end $function$;
 revoke execute on function public.reunvo_checklist_alta(text, uuid) from public, anon, authenticated;
 commit;

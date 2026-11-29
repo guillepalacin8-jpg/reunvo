@@ -24,6 +24,8 @@ Decisión tomada por Guillem: las reservas sin envío caducan a 12 meses (`reunv
 `2026-11-28_07_99_vuelta_atras.sql` (deja empresas sin dueño) y `2026-11-28_06_99_vuelta_atras.sql` (restaura funciones desde la copia v2, quita triggers, vista y tablas nuevas).
 
 ## Pendientes
+- Backlog: PDF opcional en el motor n8n (para Deale): hoy sin html_template no se envía.
+- Flujo vivo de M&A: añadir la comprobación de dueño antes de enviar y la verificación del insert (como en el flujo de prueba) antes de activarlo. Pausa global levantada el 29-nov; flujo aún inactivo.
 - Diseño `campaign_previews` (borrador sin Gmail) y `cliente_config` (horario, tandas, cupo).
 - Localizar el flujo de `/track/unsub` en n8n; el clon de prueba necesita su propio enlace.
 - Rama Microsoft: flujos n8n (alta con nonce, refresco con lease, envío Graph); URI de redirección solo cuando exista el flujo; remitente @outlook.com, nunca reunvo.com.
