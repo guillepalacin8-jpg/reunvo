@@ -1,4 +1,4 @@
--- 19 · IMPORT SABI POR BLOQUES (exports con los filtros del padre). PROPUESTA, NO EJECUTADO. Necesita el «sí» de Guillem.
+-- 19 · IMPORT SABI POR BLOQUES (exports con los filtros del padre). APLICADO el 29-nov.
 -- Requiere 10 y 13 (import_sabi, cohortes, cohorte_empresa, reunvo_importar_sabi) y 15 (índice de dominio).
 -- 1) import_sabi admite el CSV limpio tal cual (columnas nuevas en texto: la conversión se hace dentro, sin romper la carga).
 -- 2) companies gana columnas para no perder datos de SABI.
