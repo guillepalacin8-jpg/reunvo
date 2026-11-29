@@ -1,7 +1,8 @@
 -- 12 · TEXTOS Y PDF DE LOS CLIENTES DE PRUEBA (Deale (prueba) y Outlook (prueba)). PROPUESTA, NO EJECUTADO.
 -- Escribe en producción, solo en clientes is_test: necesita el «sí» de Guillem.
--- html_template: plantilla NEUTRA marcada PRUEBA, provisional hasta tener el origen de «Ejemplo Deale 1».
--- No lleva marca, fotos ni operaciones de ningún cliente real. Firma ficticia «Deale (prueba)».
+-- html_template: NO va en este fichero (el repo es público). Es la reconstrucción de «Ejemplo Deale 1» marcada PRUEBA,
+-- con contacto ficticio; está en el Drive de Guillem («Reunvo · html_template Deale (prueba)») y se carga aparte en el
+-- mismo momento. Firma ficticia «Deale (prueba)».
 begin;
 -- Outlook (prueba): cliente de prueba nuevo; las direcciones se completan al darlo de alta, no van al repo
 insert into public.clients (name, company, status, is_test, modo_envio, emails_per_day, dias_envio, usa_reserva, target_region, consultant_name, consultant_company)
@@ -29,27 +30,6 @@ update public.clients set
   consultant_name = 'Consultor de prueba', consultant_title = 'Socio', consultant_company = 'Deale (prueba)',
   consultant_address_1 = 'Dirección ficticia de prueba', consultant_address_2 = null, consultant_web = 'reunvo.com',
   consultant_company_html = null, booking_url = null,
-  html_template = $h$<!doctype html><html><head><meta charset="utf-8"><style>
-@page{size:A4;margin:0}body{margin:0;font-family:Arial,sans-serif;color:#1a1a1a}
-.pag{width:210mm;height:297mm;position:relative;padding:28mm 24mm;box-sizing:border-box;overflow:hidden}
-.marca{position:absolute;top:120mm;left:-10mm;width:230mm;text-align:center;font-size:90pt;font-weight:bold;color:rgba(176,0,32,.12);transform:rotate(-30deg)}
-.banda{position:absolute;top:0;left:0;right:0;background:#b00020;color:#fff;text-align:center;font-size:10pt;padding:3mm;letter-spacing:1px}
-h1{font-size:24pt;color:#1a3c6e;margin:10mm 0 4mm}h2{font-size:13pt;color:#1a3c6e;margin:9mm 0 3mm}
-p{font-size:11pt;line-height:1.5}.dato{font-size:10pt;color:#555}
-</style></head><body><div class="pag">
-<div class="banda">DOCUMENTO DE PRUEBA · NO ES UNA PROPUESTA REAL</div>
-<div class="marca">PRUEBA</div>
-<p class="dato">Propuesta confidencial para</p>
-<h1>{{company_name}}</h1>
-<p class="dato">{{locality}} · {{country}} · {{sector_simplified}}</p>
-<h2>Por qué les escribimos</h2>
-<p>Hemos identificado a {{company_name}} como una empresa con una trayectoria sólida en su sector: {{activity_description}}</p>
-<h2>Qué proponemos</h2>
-<p>Una conversación confidencial y sin compromiso para conocer sus planes a medio plazo y explicarles cómo acompañamos a empresas como la suya.</p>
-<h2>Cómo trabajamos</h2>
-<p>Confidencialidad total desde el primer contacto, un único interlocutor y un proceso adaptado a los tiempos de la propiedad.</p>
-<p class="dato" style="position:absolute;bottom:20mm;left:24mm;right:24mm">Deale (prueba) · documento generado automáticamente para pruebas de envío.</p>
-</div></body></html>$h$,
   updated_at = now()
  where is_test and name in ('Deale (prueba)', 'Outlook (prueba)');
 select name, is_test, length(html_template) html, email_asunto, adjunto_prefijo from public.clients where name in ('Deale (prueba)','Outlook (prueba)');
