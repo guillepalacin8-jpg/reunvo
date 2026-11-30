@@ -1,4 +1,4 @@
--- 20 · «APROBAR TODAS» EN EL PANEL DEL CLIENTE. PROPUESTA, NO EJECUTADO. Necesita el «sí» de Guillem. Requiere 16.
+-- 20 · «APROBAR TODAS» EN EL PANEL DEL CLIENTE. APLICADO el 30-nov (el HTML del panel va con el merge del PR #3). Requiere 16.
 -- Aprobar todas = aprobar de una vez todas las listas del cliente pendientes de su aprobación (lotes en 'cliente'),
 -- con la misma regla que «Aprobar la lista completa» (client_lote_verificado): pasan a 'guille' y, con flujo_v2, el
 -- inicio se adelanta a min(fecha fijada, hoy + dias_revision), nunca antes de que termine la lista en curso.
