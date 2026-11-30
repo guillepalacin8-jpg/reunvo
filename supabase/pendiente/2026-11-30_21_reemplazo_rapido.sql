@@ -1,4 +1,4 @@
--- 21 · «QUITAR» RÁPIDO: buscar_reemplazo con filtro previo. PROPUESTA, NO EJECUTADO. Necesita el «sí» de Guillem.
+-- 21 · «QUITAR» RÁPIDO: buscar_reemplazo con filtro previo. APLICADO el 30-nov.
 -- Causa (checklist día 1 de la semana de prueba): buscar_reemplazo llama a reunvo_elegible (función SECURITY DEFINER, no
 -- se inlinea) sobre TODAS las empresas: ~2,7 s con 20.356 filas para Outlook (prueba). El rol anon corta a 3 s y
 -- client_toggle_company falló así el 29-nov a las 12:23 UTC. Con el import SABI (+36.000 filas) fallaría siempre.
