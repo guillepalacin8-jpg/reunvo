@@ -1,7 +1,8 @@
-# Reglas de puesta en marcha (R1–R11)
+# Reglas de puesta en marcha (R0–R11)
 
 Copia. Fuente: guillem-os/04_KNOWLEDGE/REGLAS_PUESTA_EN_MARCHA.md (Guillem, 30-nov-2026). Si difieren, manda la fuente.
 
+- **R0.** Reunvo SOLO envía correos en nombre de sus clientes. No lee ni vigila sus respuestas, salvo las del M&A. Ningún texto de la web, el panel o la bienvenida promete leer o mostrar respuestas a otros clientes.
 - **R1.** «Funciona» quiere decir resultado comprobado, no estado verde. Tras cada prueba se mira el dato final: la fila escrita, el correo en Enviados, la cifra esperada contra la obtenida. 0 resultados cuenta como fallo hasta demostrar que 0 es correcto.
 - **R2.** Cada pieza nueva se prueba por separado antes de meterla en el flujo real: una llamada al proveedor o modelo, una escritura en la tabla, una plantilla renderizada.
 - **R3.** Se prueba con el volumen de producción: mismo número de elementos, con sus cuotas (Gmail, Graph, PDFShift, API) y tiempos.
