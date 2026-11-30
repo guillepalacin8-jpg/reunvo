@@ -281,14 +281,21 @@ function render(d){
 }
 let LOTE_V2=false;
 async function loteOk(btn){
-  if(!await confirmar("¿Aprobar la lista completa?", LOTE_V2
-      ? "Los envíos empezarán 7 días después de su aprobación y nunca antes de que termine la lista en curso. Después ya no podrá quitar empresas de esta lista."
-      : "Pasamos a preparar los envíos con estas empresas.","Sí, aprobar")) return;
-  btn.disabled=true; btn.textContent="…";
-  const r=await rpc("client_lote_verificado",{});
-  if(r&&r.ok){flash(r.mensaje||"Lista confirmada.");await load();nav("empresas");}
-  else{btn.disabled=false;btn.textContent="Aprobar la lista completa";
-       flash((r&&r.mensaje)||"No se pudo confirmar.");}
+  if(!await confirmar("¿Aprobar todas las empresas de su lista?", LOTE_V2
+      ? "Los envíos empezarán 7 días después de su aprobación, al ritmo diario de su plan, y nunca antes de que termine la lista en curso. Podrá deshacerlo mientras no haya empezado el envío."
+      : "Pasamos a preparar los envíos con estas empresas. Podrá deshacerlo mientras no haya empezado el envío.","Sí, aprobar todas")) return;
+  const txt=btn.textContent; btn.disabled=true; btn.textContent="…";
+  const r=await rpc("client_aprobar_todas",{});
+  if(r&&r.ok){flash(r.mensaje||"Lista aprobada.");await load();nav("empresas");}
+  else{btn.disabled=false;btn.textContent=txt;
+       flash((r&&r.mensaje)||"No se pudo aprobar.");}
+}
+async function loteDeshacer(btn){
+  if(!await confirmar("¿Deshacer la aprobación?","La lista vuelve a quedar pendiente de su aprobación y los envíos no empezarán hasta que la apruebe o llegue la fecha límite.","Sí, deshacer")) return;
+  const txt=btn.textContent; btn.disabled=true; btn.textContent="…";
+  const r=await rpc("client_desaprobar_todas",{});
+  if(r&&r.ok){flash(r.mensaje||"Aprobación deshecha.");await load();nav("empresas");}
+  else{btn.disabled=false;btn.textContent=txt;flash((r&&r.mensaje)||"No se pudo deshacer.");}
 }
 let CUPO=0, LISTA_N=0;
 const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
@@ -328,7 +335,8 @@ function loteCabecera(lo,n,cupo){
        ? `Quite las que no encajen; cada una que quite se sustituye por la siguiente de su lista de reemplazo.${lo.flujo_v2?' Si la aprueba antes del plazo, los envíos empiezan 7 días después de su aprobación, y nunca antes de que termine la lista en curso.':''} Si no la aprueba, el ${dmy(lo.limite_cliente)} se da por aprobada tal como esté.`
        : (lo.puede_quitar===false ? `La lista está cerrada: ya no admite cambios.` : `Aún puede quitar alguna; se sustituye por la siguiente de su lista de reemplazo.`)}</p>
      ${aviso}${ap}${curso}
-     ${pendiente?'<button class="act b-gold" style="margin-top:12px" onclick="loteOk(this)">Aprobar la lista completa</button>':''}
+     ${pendiente?`<button class="act b-gold" style="margin-top:12px" onclick="loteOk(this)">Aprobar todas (${n} empresas)</button>`:''}
+     ${(!pendiente&&lo.puede_deshacer)?'<button class="act b-out" style="margin-top:12px" onclick="loteDeshacer(this)">Deshacer aprobación</button><p class="hint" style="margin:6px 0 0">Puede deshacerla mientras no haya empezado el envío.</p>':''}
    </div>`;
 }
 let QUITANDO=false;   // una operación de quitar a la vez en esta pestaña
