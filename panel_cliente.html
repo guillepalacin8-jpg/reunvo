@@ -281,9 +281,9 @@ function render(d){
 }
 let LOTE_V2=false;
 async function loteOk(btn){
-  if(!await confirmar("¿Aprobar todas las empresas de su lista?", LOTE_V2
-      ? "Los envíos empezarán 7 días después de su aprobación, al ritmo diario de su plan, y nunca antes de que termine la lista en curso. Podrá deshacerlo mientras no haya empezado el envío."
-      : "Pasamos a preparar los envíos con estas empresas. Podrá deshacerlo mientras no haya empezado el envío.","Sí, aprobar todas")) return;
+  // Aprobar NO cambia la fecha de inicio de los envíos (decisión de Guillem, 30-nov): la fecha está acordada.
+  if(!await confirmar("¿Aprobar todas las empresas de su lista?",
+      "Los envíos empezarán en la fecha acordada, al ritmo diario de su plan. Podrá deshacerlo mientras no haya empezado el envío.","Sí, aprobar todas")) return;
   const txt=btn.textContent; btn.disabled=true; btn.textContent="…";
   const r=await rpc("client_aprobar_todas",{});
   if(r&&r.ok){flash(r.mensaje||"Lista aprobada.");await load();nav("empresas");}
@@ -301,14 +301,12 @@ let CUPO=0, LISTA_N=0;
 const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 function mesTxt(per){const m=/^(\d{4})-(\d{2})/.exec(per||"");return m?MESES[+m[2]-1]+" "+m[1]:String(per||"");}
 function dmy(d){if(!d)return"—";const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d));return m?m[3]+"/"+m[2]+"/"+m[1]:fecha(d);}
-// Por qué empiezan los envíos ese día. El servidor fija el inicio como la fecha más tardía entre
-// «aprobación + 7 días» y «fin de la lista que se está enviando» (nunca se solapan dos listas).
-function motivoTxt(l){return l.inicio_motivo==='fin_en_curso'?' (cuando termine la lista en curso)'
-  :((l.inicio_motivo==='aprobacion'||(!l.inicio_motivo&&l.adelantado))?' (7 días tras su aprobación)':'');}
+// Por qué empiezan los envíos ese día: la fecha acordada; solo se retrasa si aún no ha terminado la
+// lista en curso (nunca se solapan dos listas). Aprobar antes NO adelanta la fecha.
+function motivoTxt(l){return l.inicio_motivo==='fin_en_curso'?' (cuando termine la lista en curso)':'';}
 function loteCabecera(lo,n,cupo){
   // Plazos (decisión 27-nov): el cliente tiene dias_aprobacion (14) para aprobar; la fecha límite
-  // es inicio − 7 (semana de revisión de correos). Si aprueba antes, los envíos empiezan 7 días
-  // después de su aprobación: el servidor adelanta inicio_envio y marca lote.adelantado.
+  // es inicio − 7 (semana de revisión de correos). Aprobar antes no cambia la fecha de inicio.
   const pendiente = lo.estado==='cliente';
   const aprob = pendiente ? 0 : n;              // el cliente aprueba la lista entera con el botón
   const falta = Math.max(cupo-n,0);
@@ -332,7 +330,7 @@ function loteCabecera(lo,n,cupo){
      <p id="lote-plazo" style="margin:0 0 12px;font-size:15px;color:#1a3c6e">${plazo}</p>
      <div class="cards" style="margin-bottom:6px">${tiles}</div>
      <p class="hint" style="margin:0">${pendiente
-       ? `Quite las que no encajen; cada una que quite se sustituye por la siguiente de su lista de reemplazo.${lo.flujo_v2?' Si la aprueba antes del plazo, los envíos empiezan 7 días después de su aprobación, y nunca antes de que termine la lista en curso.':''} Si no la aprueba, el ${dmy(lo.limite_cliente)} se da por aprobada tal como esté.`
+       ? `Quite las que no encajen; cada una que quite se sustituye por la siguiente de su lista de reemplazo.${lo.flujo_v2?' Aprobarla antes del plazo no cambia la fecha de inicio de los envíos.':''} Si no la aprueba, el ${dmy(lo.limite_cliente)} se da por aprobada tal como esté.`
        : (lo.puede_quitar===false ? `La lista está cerrada: ya no admite cambios.` : `Aún puede quitar alguna; se sustituye por la siguiente de su lista de reemplazo.`)}</p>
      ${aviso}${ap}${curso}
      ${pendiente?`<button class="act b-gold" style="margin-top:12px" onclick="loteOk(this)">Aprobar todas (${n} empresas)</button>`:''}
