@@ -1,4 +1,4 @@
--- 22 · APROBAR NO ADELANTA LA FECHA DE ENVÍO. PROPUESTA, NO EJECUTADO. Necesita el «sí» de Guillem. Requiere 20.
+-- 22 · APROBAR NO ADELANTA LA FECHA DE ENVÍO. APLICADO el 30-nov. Requiere 20.
 -- Decisión de Guillem (30-nov): «que no adelante la fecha de envíos ya que esta ya será acordada y cuando ya llevemos
 -- varias campañas si se adelanta se deberán enviar más mails de los acordados al mes».
 -- Regla: aprobar una lista (una o todas) solo la marca como aprobada; inicio_envio y adelantado no cambian.
