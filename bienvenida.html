@@ -30,20 +30,9 @@
   <!-- Contenido -->
   <section data-app>
     <p class="eyebrow" id="saludo">Bienvenido</p>
-    <h1>Oportunidades de venta cualificadas, cada mañana en su correo.</h1>
-    <p class="lead" id="intro">Hemos preparado Reunvo para su firma. Solo necesita un paso para empezar.</p>
-
-    <ol class="steps">
-      <li><span class="n">1</span><p><strong>Conecte su correo,</strong> una sola vez. Le llevará menos de un minuto.</p></li>
-      <li><span class="n">2</span><p><strong>Cada mañana</strong> preparamos los correos: mensaje redactado y dossier en PDF, dirigidos a propietarios de empresas que encajan con su perfil.</p></li>
-      <li><span class="n">3</span><p><strong>Usted revisa a quién se escribe.</strong> Los correos salen desde su propia dirección, con su firma. Antes de cada lista puede quitar las empresas que no encajen; al llegar la fecha límite, la lista queda aprobada tal como esté.</p></li>
-    </ol>
-
-    <div class="clausula">
-      <h2>Usted mantiene el control</h2>
-      <p>Usted decide a qué empresas se escribe y puede retirar las que no encajen. Reunvo envía en su nombre, desde su dirección, solo a las empresas de su lista. No leemos su bandeja de entrada: el permiso que nos concede no lo permite.</p>
-    </div>
-
+    <h1>Su espacio en Reunvo está listo.</h1>
+    <p class="lead" id="intro">Hemos preparado Reunvo para su firma. Solo falta un paso: conectar el correo desde el que saldrán sus emails.</p>
+    <p class="lead">No leemos su bandeja de entrada: solo enviamos en su nombre.</p>
     <a class="btn btn--block" href="conectar.html" data-keep-token>Conectar mi correo</a>
 
     <p class="contacto">¿Dudas antes de empezar? <a href="mailto:gp@reunvo.com">gp@reunvo.com</a></p>
@@ -62,7 +51,7 @@
     if (!d.ok) { mostrarErrorToken(); return; }
     if (d.consultor) document.getElementById("saludo").textContent = "Bienvenido, " + d.consultor;
     if (d.firma)     document.getElementById("intro").textContent  =
-      "Hemos preparado Reunvo para " + d.firma + ". Solo necesita un paso para empezar.";
+      "Hemos preparado Reunvo para " + d.firma + ". Solo falta un paso: conectar el correo desde el que saldrán sus emails.";
   } catch (e) { /* sin red: la página funciona igualmente con el texto genérico */ }
 })();
 </script>
