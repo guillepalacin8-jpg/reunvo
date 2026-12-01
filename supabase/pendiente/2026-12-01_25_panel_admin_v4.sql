@@ -7,15 +7,28 @@
 --   5) reunvo_solicitud_resolver: Aprobar o Denegar desde el panel.
 --   6) reunvo_dossier_subir: Guillem sube el PDF; pasa a 'listo', sale el aviso corto y el PDF queda en el panel del cliente.
 --   8) dossier_para_enviar devuelve también panel_url para el aviso corto.
+--   9) clients.plan_etiqueta (texto del plan que se ve en el panel) y clients.oculto_panel_admin (cuentas internas).
+--  10) Los dossiers cancelados o denegados no cuentan en el panel del cliente ni bloquean pedirlo otra vez.
 --   7) client_request_cambio_correo: para el botón del panel del cliente. No se publica en el panel hasta después del piloto de Deale.
 -- Todo con statement_timeout corto (R12); ninguna función recorre companies sin índice.
 -- Vuelta atrás al final del fichero.
 begin;
 set local statement_timeout = '30s';
 
+-- 0 · Copia de las funciones que se cambian
+insert into public.reunvo_backup_funciones_v2(signatura, definicion, guardada_at)
+select '[pre25] '||p.oid::regprocedure::text, pg_get_functiondef(p.oid), now()
+  from pg_proc p where p.oid in ('public.client_panel'::regproc, 'public.client_request_dossier'::regproc, 'public.dossier_para_enviar'::regproc);
+
 -- 1 · R0 explícito
 alter table public.clients add column if not exists lee_respuestas boolean not null default false;
 update public.clients set lee_respuestas = true where id = '<id M&A>';
+alter table public.clients add column if not exists plan_etiqueta text;
+alter table public.clients add column if not exists oculto_panel_admin boolean not null default false;
+-- Valores (Guillem, 1-dic). Los textos de plan van en el chat, no en este repositorio público:
+-- update public.clients set plan_etiqueta = '<plan del M&A>' where id = '<id M&A>';
+-- update public.clients set plan_etiqueta = 'Piloto' where id = '<id Outlook (prueba)>';
+update public.clients set oculto_panel_admin = true where id = '<id Deale (prueba)>';
 
 -- 2 · Cambio de correo
 create table if not exists public.cambio_correo_requests (
@@ -89,8 +102,9 @@ begin
         jsonb_build_object(
           'id', c.id, 'nombre', coalesce(c.nombre_comercial, c.name), 'prueba', coalesce(c.is_test,false),
           'pausado', coalesce(c.envio_pausado,false) or public.reunvo_pausa_global(),
-          'plan', case lower(coalesce(c.plan,'')) when 'starter' then 'Básico' when 'basico' then 'Básico'
-                    when 'pro' then 'Avanzado' when 'avanzado' then 'Avanzado' else coalesce(c.plan,'—') end,
+          'plan', coalesce(nullif(trim(c.plan_etiqueta),''),
+                    case lower(coalesce(c.plan,'')) when 'starter' then 'Básico' when 'basico' then 'Básico'
+                    when 'pro' then 'Avanzado' when 'avanzado' then 'Avanzado' else coalesce(c.plan,'—') end),
           'cupo_dia', c.emails_per_day, 'dias_envio', c.dias_envio, 'ciclo_mensual', coalesce(c.ciclo_mensual,false),
           'remitente', coalesce(t.proveedor, case when c.modo_envio = 'borrador' then 'borrador' end),
           'conexion', t.estado,
@@ -120,33 +134,33 @@ begin
       from clients c
       left join lateral (select proveedor, estado from client_tokens where client_id = c.id::text
                           order by updated_at desc nulls last limit 1) t on true
-      where c.status = 'active') x), '[]'::jsonb),
+      where c.status = 'active' and not c.oculto_panel_admin) x), '[]'::jsonb),
 
     'solicitudes', coalesce((select jsonb_agg(s order by (s->>'pedido')) from (
         select jsonb_build_object('tipo','dossier','id',d.id,'cliente',coalesce(c.nombre_comercial,c.name),
                  'detalle',d.company_name,'estado',d.status,'pedido',d.requested_at,
                  'dias',(v_hoy - (d.requested_at at time zone 'Europe/Madrid')::date)) s
-          from dossier_requests d join clients c on c.id = d.client_id where d.status in ('pendiente','listo')
+          from dossier_requests d join clients c on c.id = d.client_id where d.status in ('pendiente','listo') and not c.oculto_panel_admin
         union all
         select jsonb_build_object('tipo','target','id',t.id,'cliente',coalesce(c.nombre_comercial,c.name),
                  'detalle',concat_ws(' · ', t.metric, t.min_eur, t.max_eur, array_to_string(t.ccaas, ','), t.region, t.sector),
                  'estado',t.status,'pedido',t.requested_at,'dias',(v_hoy - (t.requested_at at time zone 'Europe/Madrid')::date))
-          from target_requests t join clients c on c.id = t.client_id where t.status = 'pendiente'
+          from target_requests t join clients c on c.id = t.client_id where t.status = 'pendiente' and not c.oculto_panel_admin
         union all
         select jsonb_build_object('tipo','upgrade','id',u.id,'cliente',coalesce(c.nombre_comercial,c.name),
                  'detalle','Subir a Avanzado','estado',u.status,'pedido',u.requested_at,
                  'dias',(v_hoy - (u.requested_at at time zone 'Europe/Madrid')::date))
-          from upgrade_requests u join clients c on c.id = u.client_id where u.status = 'pendiente'
+          from upgrade_requests u join clients c on c.id = u.client_id where u.status = 'pendiente' and not c.oculto_panel_admin
         union all
         select jsonb_build_object('tipo','reposicion','id',r.id,'cliente',coalesce(c.nombre_comercial,c.name),
                  'detalle',(select company_name from companies where id = r.company_id),'estado',r.status,'pedido',r.requested_at,
                  'dias',(v_hoy - (r.requested_at at time zone 'Europe/Madrid')::date))
-          from reposicion_requests r join clients c on c.id = r.client_id where r.status = 'pendiente'
+          from reposicion_requests r join clients c on c.id = r.client_id where r.status = 'pendiente' and not c.oculto_panel_admin
         union all
         select jsonb_build_object('tipo','cambio_correo','id',m.id,'cliente',coalesce(c.nombre_comercial,c.name),
                  'detalle',concat_ws(' · ', m.email_nuevo, m.proveedor),'estado',m.status,'pedido',m.requested_at,
                  'dias',(v_hoy - (m.requested_at at time zone 'Europe/Madrid')::date))
-          from cambio_correo_requests m join clients c on c.id = m.client_id where m.status = 'pendiente'
+          from cambio_correo_requests m join clients c on c.id = m.client_id where m.status = 'pendiente' and not c.oculto_panel_admin
         union all
         select jsonb_build_object('tipo','acceso','id',c.id,'cliente',coalesce(c.company,c.name),
                  'detalle',concat_ws(' · ', c.name, c.email, c.phone),'estado',c.status,'pedido',c.created_at,
@@ -167,7 +181,7 @@ begin
           from latidos), '[]'::jsonb),
       'conexiones', coalesce((select jsonb_agg(jsonb_build_object('cliente', coalesce(c.nombre_comercial,c.name),
                   'proveedor', t.proveedor, 'estado', t.estado, 'actualizado', t.updated_at))
-          from client_tokens t join clients c on c.id::text = t.client_id where c.status = 'active'), '[]'::jsonb),
+          from client_tokens t join clients c on c.id::text = t.client_id where c.status = 'active' and not c.oculto_panel_admin), '[]'::jsonb),
       'dossiers', jsonb_build_object(
           'pendientes', (select count(*) from dossier_requests where status = 'pendiente'),
           'mas_antiguo_dias', (select max(v_hoy - (requested_at at time zone 'Europe/Madrid')::date) from dossier_requests where status = 'pendiente'),
@@ -273,6 +287,25 @@ returns jsonb language sql security definer set search_path to 'public' as $$
   where d.id = p_request_id and d.status = 'listo';
 $$;
 
+-- 10 · Dossiers cancelados o denegados: fuera del panel del cliente y del contador; se pueden volver a pedir.
+--      Se edita la definición vigente y la función falla si no encuentra exactamente lo que cambia.
+do $$
+declare d text; d2 text; f text := '(''pendiente'',''listo'',''entregado'')';
+begin
+  d := pg_get_functiondef('public.client_panel'::regproc);
+  d2 := replace(d, 'from dossier_requests d where d.client_id=c.id', 'from dossier_requests d where d.client_id=c.id and d.status in '||f);
+  d2 := replace(d2, 'exists(select 1 from dossier_requests d where d.company_id=co.id and d.client_id=c.id)',
+                    'exists(select 1 from dossier_requests d where d.company_id=co.id and d.client_id=c.id and d.status in '||f||')');
+  if (length(d2) - length(d)) <> 3 * length(' and d.status in '||f) then
+    raise exception 'client_panel: se esperaban 3 cambios y hay %', (length(d2) - length(d)) / length(' and d.status in '||f); end if;
+  execute d2;
+  d := pg_get_functiondef('public.client_request_dossier'::regproc);
+  d2 := replace(d, 'select * into d from dossier_requests where client_id=v and company_id=p_company_id',
+                   'select * into d from dossier_requests where client_id=v and company_id=p_company_id and status in '||f);
+  if d2 = d then raise exception 'client_request_dossier: no se encontró el texto a cambiar'; end if;
+  execute d2;
+end $$;
+
 revoke all on function public.reunvo_admin_lote(uuid, text) from public, anon, authenticated;
 grant execute on function public.reunvo_admin_v4(text), public.reunvo_solicitud_resolver(text, text, uuid, text, text),
                           public.reunvo_dossier_subir(text, uuid, text, text),
@@ -284,5 +317,6 @@ commit;
 -- drop function if exists public.client_request_cambio_correo(text,text,text), public.reunvo_dossier_subir(text,uuid,text,text),
 --   public.reunvo_solicitud_resolver(text,text,uuid,text,text), public.reunvo_admin_v4(text), public.reunvo_admin_lote(uuid,text);
 -- drop table if exists public.solicitudes_historial, public.cambio_correo_requests;
--- alter table public.clients drop column if exists lee_respuestas;
+-- alter table public.clients drop column if exists lee_respuestas, drop column if exists plan_etiqueta, drop column if exists oculto_panel_admin;
+-- client_panel y client_request_dossier: restaurar desde reunvo_backup_funciones_v2 [pre25] (copia que se toma al aplicar).
 -- commit;

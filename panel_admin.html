@@ -155,8 +155,8 @@
   <h2>Solicitudes de clientes <span class="hint" id="sol-res"></span></h2>
   <div class="box" id="solicitudes"><div class="none">Cargando…</div></div>
 
-  <h2>Salud <span class="hint">· alerta si algo lleva más de 2 días hábiles sin hacer su trabajo (R7)</span></h2>
-  <div class="box tw"><table id="salud"><thead><tr><th>Qué</th><th>Última vez</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+  <h2>Salud <span class="hint">· se revisa cada día: rojo si hoy le tocaba y no ha corrido, o si su última ejecución buena es más antigua que su periodicidad</span></h2>
+  <div class="box tw"><table id="salud"><thead><tr><th>Qué</th><th>Periodicidad</th><th>Última vez</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div id="v-revision" style="display:none">
@@ -266,7 +266,7 @@ function pintaClientes(d){
     return `<article class="client"><div class="ctop"><span class="cname">${esc(c.nombre)}</span>${pill}${pausa}
         <span class="cmeta">Último envío: ${cuando(c.ultimo_envio)}</span></div>
       <div class="kpis">
-        ${tile("Plan",esc(c.plan),`${n(c.cupo_dia)}/día · ${dias(c.dias_envio)} · ${rem}${con}`)}
+        ${tile("Plan",(String(c.plan||'').length>12?'<span style="font-size:15px;line-height:1.3;display:block">'+esc(c.plan)+'</span>':esc(c.plan)),`${n(c.cupo_dia)}/día · ${dias(c.dias_envio)} · ${rem}${con}`)}
         ${tile("Enviados hoy",hoyV,hoyS.replace(/^ · /,''),hoyCls)}
         ${tileLista("Lista este mes",c.lista_mes,c,false)}
         ${tileLista("Lista mes siguiente",c.lista_mes_1,c,true)}
@@ -306,28 +306,61 @@ function pintaSolicitudes(d){
   document.getElementById("solicitudes").innerHTML=h;
 }
 
+/* Periodicidad esperada de cada flujo que deja latido (reunvo_latido). horas = margen máximo desde la última ejecución buena. */
+const LATIDOS={
+  "token_refresh":["Refresco de conexiones","Cada hora",2],
+  "reply_reader":["Lectura de respuestas","Diario 8:00 y 16:00",10],
+  "reply_analysis":["Clasificación de respuestas","Diario 8:00 y 16:00",10],
+  "report_semanal":["Informe semanal","Lunes 9:00",170],
+  "recordatorio_mensual":["Recordatorio mensual","Mensual",24*32],
+  "entrega_dossier":["Entrega de dossiers","Al subir un PDF",null],
+  "tracking":["Aperturas y clics","Con cada evento",null]};
+const CRON={"reunvo-ciclo-lotes":["Listas del mes (aprobación automática)","Diario 7:00",25],
+            "reunvo-dedup-weekly":["Duplicados por email","Lunes 5:00",24*7+2],
+            "reunvo-oauth-states-cleanup":["Limpieza de conexiones","Diario 4:00",25]};
+const horasDesde=d=>d?(Date.now()-new Date(d))/36e5:1e9;
+function diaMadrid(dt){return new Date(dt).toLocaleDateString('en-CA',{timeZone:'Europe/Madrid'});}
+function ultimoDiaDeEnvio(diasEnvio){ /* el último día de envío anterior a hoy, en fecha de Madrid */
+  const set=new Set(diasEnvio&&diasEnvio.length?diasEnvio:[1,2,3,4,5]); const x=new Date();
+  for(let i=1;i<=7;i++){x.setDate(x.getDate()-1);const w=((x.getDay()+6)%7)+1;if(set.has(w))return diaMadrid(x);}return null;}
+
 function pintaSalud(d){
-  const rows=[], sa=d.salud||{};
-  const fila=(q,u,cls,txt)=>rows.push(`<tr><td class="nm">${q}</td><td>${u}</td><td><span class="dot ${cls}"></span>${txt}</td></tr>`);
+  const rows=[], sa=d.salud||{}, H=horaMadrid();
+  const fila=(q,per,u,cls,txt)=>rows.push(`<tr><td class="nm">${q}</td><td class="hint">${per}</td><td>${u}</td><td><span class="dot ${cls}"></span>${txt}</td></tr>`);
   (d.clientes||[]).forEach(c=>{
-    if(c.pausado){fila("Envío · "+esc(c.nombre),cuando(c.ultimo_envio),"idle","En pausa");return;}
-    if(!(c.por_enviar>0)&&!(c.lista_mes&&c.lista_mes.estado==='enviando')){fila("Envío · "+esc(c.nombre),cuando(c.ultimo_envio),"idle","Sin lista en envío");return;}
-    const sil=habilesDesde(c.ultimo_envio), esperado=c.hoy_toca?Math.min(c.cupo_dia||0,c.por_enviar||0):0;
-    if(sil>2) fila("Envío · "+esc(c.nombre),cuando(c.ultimo_envio),"bad",`${sil} días hábiles sin enviar`);
-    else if(c.errores_hoy>0) fila("Envío · "+esc(c.nombre),cuando(c.ultimo_envio),"bad",`${c.errores_hoy} errores hoy`);
-    else if(esperado&&c.enviados_hoy<esperado&&horaMadrid()>=10) fila("Envío · "+esc(c.nombre),cuando(c.ultimo_envio),"bad",`Hoy ${c.enviados_hoy} de ${esperado}`);
-    else fila("Envío · "+esc(c.nombre),cuando(c.ultimo_envio),"",esperado?`Hoy ${c.enviados_hoy} de ${esperado}`:"Bien");
+    const q="Envío · "+esc(c.nombre), per=dias(c.dias_envio)+", tandas 9:00–9:50";
+    if(c.pausado){fila(q,per,cuando(c.ultimo_envio),"idle","En pausa");return;}
+    if(!(c.por_enviar>0)){fila(q,per,cuando(c.ultimo_envio),"idle","Sin empresas por enviar");return;}
+    const esperado=c.hoy_toca?Math.min(c.cupo_dia||0,c.por_enviar||0):0;
+    if(c.errores_hoy>0){fila(q,per,cuando(c.ultimo_envio),"bad",`${c.errores_hoy} errores hoy`);return;}
+    if(esperado&&H>=10){ fila(q,per,cuando(c.ultimo_envio),c.enviados_hoy>=esperado?"":"bad",`Hoy ${c.enviados_hoy} de ${esperado}`);return;}
+    const prev=ultimoDiaDeEnvio(c.dias_envio);
+    const faltoPrev=prev&&(!c.ultimo_envio||diaMadrid(c.ultimo_envio)<prev);
+    if(faltoPrev){fila(q,per,cuando(c.ultimo_envio),"bad","No envió el último día que le tocaba");return;}
+    fila(q,per,cuando(c.ultimo_envio),"",esperado?"Hoy toca a partir de las 9:00":"Hoy no toca");
   });
-  (sa.conexiones||[]).forEach(t=>fila("Conexión · "+esc(t.cliente)+" ("+(t.proveedor==='microsoft'?'Microsoft':'Gmail')+")",t.proveedor==='microsoft'?cuando(t.actualizado):"—",t.estado==='ok'?"":"bad",t.estado==='ok'?"Conectado":"Conexión "+esc(t.estado)));
-  (d.clientes||[]).filter(c=>c.respuestas).forEach(c=>{const r=c.respuestas;
-    fila("Lectura de respuestas · "+esc(c.nombre),cuando(r.ultima),r.sin_clasificar?"warn":(habilesDesde(r.ultima)>2?"warn":""),r.sin_clasificar?r.sin_clasificar+" sin clasificar":(habilesDesde(r.ultima)>2?"Sin respuestas nuevas en 2 días hábiles":"Bien"));});
+  const ms=(sa.conexiones||[]).filter(t=>t.proveedor==='microsoft');
+  (sa.conexiones||[]).forEach(t=>{
+    const cli=(d.clientes||[]).find(c=>c.nombre===t.cliente)||{}, ms=t.proveedor==='microsoft';
+    const toca=ms&&cli.hoy_toca&&!cli.pausado&&H>=10, sinHoy=toca&&(!t.actualizado||diaMadrid(t.actualizado)<diaMadrid(new Date()));
+    fila("Conexión · "+esc(t.cliente)+" ("+(ms?'Microsoft':'Gmail')+")",ms?"En cada tanda ("+dias(cli.dias_envio)+")":"Cada hora",
+      ms?cuando(t.actualizado):"—",t.estado!=='ok'||sinHoy?"bad":"",
+      t.estado!=='ok'?"Conexión "+esc(t.estado):sinHoy?"Hoy no se ha refrescado":"Conectado");});
+  const vistos=new Set();
+  (sa.latidos||[]).forEach(l=>{const m=LATIDOS[l.flujo]||[l.flujo,"—",null]; vistos.add(l.flujo);
+    const viejo=m[2]!=null&&horasDesde(l.ultima)>m[2];
+    fila(esc(m[0]),m[1],cuando(l.ultima),viejo?"bad":"",viejo?"No ha corrido a su hora":esc(l.detalle||"Bien"));});
+  (d.clientes||[]).filter(c=>c.respuestas&&!vistos.has("reply_reader")).forEach(c=>{const r=c.respuestas;
+    fila("Lectura de respuestas · "+esc(c.nombre),"Diario 8:00 y 16:00",cuando(r.ultima),r.sin_clasificar?"warn":"idle",
+         r.sin_clasificar?r.sin_clasificar+" sin clasificar":"Sin latido todavía: se ve solo cuando llegan respuestas");});
   const ds=sa.dossiers||{};
-  fila("Entrega de dossiers","—",ds.listos_sin_entregar_1h?"bad":(ds.mas_antiguo_dias>3?"warn":""),
+  if(!vistos.has("entrega_dossier"))
+    fila("Entrega de dossiers","Al subir un PDF","—",ds.listos_sin_entregar_1h?"bad":(ds.mas_antiguo_dias>3?"warn":""),
        ds.listos_sin_entregar_1h?ds.listos_sin_entregar_1h+" con PDF subido y sin aviso enviado":(ds.pendientes?ds.pendientes+" esperando PDF":"Nada pendiente"));
-  const NOM={"reunvo-ciclo-lotes":"Listas del mes (aprobación automática)","reunvo-dedup-weekly":"Duplicados por email","reunvo-oauth-states-cleanup":"Limpieza de conexiones"};
-  (sa.cron||[]).forEach(j=>{const viejo=j.ultima&&(Date.now()-new Date(j.ultima))>(j.programa&&/\* \* 1$/.test(j.programa)?8:1.1)*864e5;
-    fila(esc(NOM[j.flujo]||j.flujo),cuando(j.ultima),!j.activo||j.estado!=='succeeded'||viejo?"bad":"",!j.activo?"Desactivado":j.estado!=='succeeded'?"Falló":viejo?"No se ha ejecutado a su hora":"Bien");});
-  (sa.latidos||[]).forEach(l=>fila(esc(l.flujo),cuando(l.ultima),habilesDesde(l.ultima)>2?"bad":"",esc(l.detalle||"Bien")));
+  (sa.cron||[]).forEach(j=>{const m=CRON[j.flujo]||[j.flujo,j.programa,25];
+    const viejo=horasDesde(j.ultima)>m[2];
+    fila(esc(m[0]),m[1],cuando(j.ultima),!j.activo||j.estado!=='succeeded'||viejo?"bad":"",
+         !j.activo?"Desactivado":j.estado!=='succeeded'?"Falló":viejo?"No ha corrido a su hora":"Bien");});
   document.querySelector("#salud tbody").innerHTML=rows.join("");
 }
 
