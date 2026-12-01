@@ -1,4 +1,4 @@
-# Reglas de puesta en marcha (R0–R11)
+# Reglas de puesta en marcha (R0–R12)
 
 Copia. Fuente: guillem-os/04_KNOWLEDGE/REGLAS_PUESTA_EN_MARCHA.md (Guillem, 30-nov-2026). Si difieren, manda la fuente.
 
@@ -14,6 +14,7 @@ Copia. Fuente: guillem-os/04_KNOWLEDGE/REGLAS_PUESTA_EN_MARCHA.md (Guillem, 30-n
 - **R9.** Contrato contra configuración: por cliente, una tabla prometido / configurado / comprobado con días, volumen diario, remitente, textos, firma, agenda y panel. Se revisa antes de activar y cada vez que algo cambia.
 - **R10.** Antes de cada estreno, alguien que no lo construyó recorre el producto como el cliente: alta, panel, aprobación, correo a prospectos, bienvenida. Lo que confunda o no se cumpla se arregla antes.
 - **R11.** Los cambios en flujos de envío se hacen fuera del horario de envío (L-V 09:00-10:00 Madrid) y se prueban antes de la siguiente tanda.
+- **R12.** Nada de consultas pesadas en producción. Toda consulta exploratoria lleva LIMIT y `set local statement_timeout = '5s'` dentro de una transacción. Nunca se llama a funciones por fila (p. ej. `reunvo_elegible`) sobre la tabla entera de empresas. Origen: 1-dic-2026, la BD dejó de responder tras una consulta así.
 
 ## Checklist antes de activar
 
