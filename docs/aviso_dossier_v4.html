@@ -1,0 +1,17 @@
+<!-- Nodo «Enviar email con dossier» de n8n «Reunvo Entrega Dossier», versión v4: aviso corto, sin adjunto.
+     Asunto: Tienes un dossier nuevo en tu panel
+     Remitente: gp@reunvo.com (SMTP Hostinger, el de siempre). Variables: cliente_nombre, empresa, panel_url (de dossier_para_enviar). -->
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef1f5;margin:0;padding:24px 0;font-family:Arial,Helvetica,sans-serif">
+<tr><td align="center">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:94%;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e3e7ee">
+    <tr><td style="background:#14243f;padding:22px 28px">
+      <span style="color:#ffffff;font-size:20px;font-weight:bold;letter-spacing:.5px">Reunvo<span style="color:#e9c98a">.</span></span>
+    </td></tr>
+    <tr><td style="padding:26px 28px 24px">
+      <div style="font-size:17px;color:#14243f;font-weight:bold">Hola {{ $json.cliente_nombre }},</div>
+      <div style="font-size:14px;color:#4a5568;padding-top:10px;line-height:1.55">Tienes un dossier nuevo en tu panel: <b>{{ $json.empresa }}</b>.</div>
+      <div style="padding-top:18px"><a href="{{ $json.panel_url }}" style="display:inline-block;background:#14243f;color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:11px 20px;border-radius:8px">Ver en mi panel</a></div>
+    </td></tr>
+  </table>
+</td></tr></table>

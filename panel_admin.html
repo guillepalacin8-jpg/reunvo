@@ -98,6 +98,33 @@
  .nhech summary{cursor:pointer;font-size:14px;color:#14243f;text-transform:uppercase;letter-spacing:.05em;font-weight:700;margin:26px 0 10px}
  .nhech .hrow{display:flex;justify-content:space-between;gap:12px;padding:7px 2px;border-bottom:1px solid #f0f2f6;font-size:13px}
  @media(max-width:760px){table,thead,tbody,th,td,tr{display:block}th{display:none}td{border:0;padding:3px 0}tr{border-bottom:1px solid #e6e9ef;padding:10px 0}}
+
+ /* ─── v4: clientes, solicitudes y salud ─── */
+ .stamp{color:#8fa0bd;font-size:12px}.stamp b{color:#fff;font-weight:600}
+ .clients{display:grid;gap:12px;margin-bottom:8px}
+ .client{background:#fff;border:1px solid #e3e7ee;border-radius:12px;padding:14px 16px;display:grid;gap:12px}
+ .ctop{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+ .cname{font-weight:700;font-size:15.5px;color:#14243f}
+ .cmeta{color:#6b7688;font-size:12px;margin-left:auto}
+ .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+ @media(max-width:980px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+ @media(max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ .k{border-left:3px solid #e3e7ee;padding:3px 0 3px 10px;min-width:0}
+ .k.ok{border-left-color:#15803d}.k.warn{border-left-color:#b7791f}.k.bad{border-left-color:#b91c1c}
+ .k .l{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#6b7688}
+ .k .v{font-size:20px;font-weight:650;color:#1a3c6e;line-height:1.25;font-variant-numeric:tabular-nums}
+ .k .v small{font-size:12.5px;color:#6b7688;font-weight:500}
+ .k .s{font-size:12px;color:#4b5872}
+ .req{display:grid;grid-template-columns:4px 1fr auto;gap:0 14px;align-items:center;padding:11px 14px 11px 0;border-top:1px solid #eef1f6}
+ .req:first-child{border-top:0}.req .st{align-self:stretch;background:#e3e7ee}
+ .req.old .st{background:#b91c1c}.req.mid .st{background:#b7791f}
+ .req .t{font-weight:600}.req .d{color:#4b5872;font-size:12.5px}
+ .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+ .log{padding:10px 2px 0;font-size:12px;color:#6b7688;display:grid;gap:3px}
+ .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#15803d}
+ .dot.warn{background:#b7791f}.dot.bad{background:#b91c1c}.dot.idle{background:#9aa3b2}
+ .tw{overflow-x:auto}
+ input[type=file].pdf{font-size:12px;max-width:210px}
 </style>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -114,38 +141,22 @@
 <header>
   <div class="b">Reunvo<span>.</span></div>
   <div class="tabs">
-    <button class="tab on" id="tab-control"  onclick="ver('control')">Control</button>
+    <button class="tab on" id="tab-control"  onclick="ver('control')">Control<span class="badge" id="bdg-sol" style="display:none"></span></button>
     <button class="tab"    id="tab-revision" onclick="ver('revision')">Revisión<span class="badge" id="bdg" style="display:none"></span></button>
   </div>
   <button class="r" onclick="recargar()">Actualizar</button>
-  <div class="ts" id="ts"></div>
+  <div class="ts stamp" id="ts"></div>
 </header>
 <main>
 <div id="v-control">
-  <h2>Salud del motor</h2>
-  <div class="cards" id="salud"></div>
-
-  <h2>Negocio</h2>
-  <div class="cards" id="negocio"></div>
-
-  <h2>Respuestas</h2>
-  <div class="cards" id="embudo"></div>
-
-  <h2>Requiere tu acción</h2>
-  <div class="box" id="acciones"></div>
-
   <h2>Clientes</h2>
-  <div class="box" style="overflow-x:auto"><table id="tclientes">
-    <thead><tr><th>Cliente</th><th>Estado</th><th>Cola</th><th>Contactadas</th><th>7 días</th>
-    <th>Aperturas</th><th>Leads</th><th>Gmail</th><th>Su panel</th></tr></thead>
-    <tbody></tbody></table></div>
+  <div class="clients" id="clientes"><div class="none">Cargando…</div></div>
 
-  <h2>Next steps</h2>
-  <div class="cards" id="nskpis"></div>
-  <div class="nsf" id="nsfiltro"></div>
-  <div id="nslista"><div class="none">Cargando…</div></div>
-  <details class="nhech"><summary>Hechos últimos 14 días <span class="hint" id="nshn"></span></summary>
-    <div class="box" id="nshechos"></div></details>
+  <h2>Solicitudes de clientes <span class="hint" id="sol-res"></span></h2>
+  <div class="box" id="solicitudes"><div class="none">Cargando…</div></div>
+
+  <h2>Salud <span class="hint">· se revisa cada día: rojo si hoy le tocaba y no ha corrido, o si su última ejecución buena es más antigua que su periodicidad</span></h2>
+  <div class="box tw"><table id="salud"><thead><tr><th>Qué</th><th>Periodicidad</th><th>Última vez</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
 </div>
 
 <div id="v-revision" style="display:none">
@@ -202,137 +213,190 @@ function ver(v){
   document.getElementById("tab-revision").classList.toggle("on", v==='revision');
   try{ localStorage.setItem("reunvo_admin_vista", v); }catch(e){}
 }
-function recargar(){ cargar(); cargarRevision(); cargarNS(); }
+
+/* ─────────── Control v4: datos de reunvo_admin_v4 ─────────── */
+const DEMO = window.__DEMO__ || null;
+const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const n=v=>v==null?"—":String(v).replace(/\B(?=(\d{3})+(?!\d))/g,".");
+const hm=d=>d?new Date(d).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'}):"—";
+const dm=d=>d?new Date(d+(String(d).length===10?"T12:00:00":"")).toLocaleDateString('es-ES',{day:'numeric',month:'short',timeZone:'Europe/Madrid'}).replace('.',''):"—";
+const cuando=d=>{if(!d)return"nunca";const x=new Date(d),h=new Date();
+  const mismo=x.toLocaleDateString('es-ES',{timeZone:'Europe/Madrid'})===h.toLocaleDateString('es-ES',{timeZone:'Europe/Madrid'});
+  return mismo?"hoy "+hm(d):dm(d)+" "+hm(d);};
+const mesDe=p=>{const m=/^(\d{4})-(\d{2})/.exec(p||"");return m?MESES[+m[2]-1]:"";};
+function dias(arr){const L=["","L","M","X","J","V","S","D"];if(!arr||!arr.length)return"L–V";
+  const s=[...arr].sort((a,b)=>a-b);let seguido=s.every((v,i)=>i===0||v===s[i-1]+1);
+  return seguido&&s.length>2?L[s[0]]+"–"+L[s[s.length-1]]:s.map(x=>L[x]).join(" ");}
+const horaMadrid=()=>+new Date().toLocaleString('es-ES',{hour:'2-digit',hour12:false,timeZone:'Europe/Madrid'}).slice(0,2);
+const tile=(l,v,s,cls)=>`<div class="k${cls?' '+cls:''}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s||"&nbsp;"}</div></div>`;
+
+function tileLista(lbl,l,c,esSiguiente){
+  if(!l){
+    if(esSiguiente&&c.ciclo_mensual) return tile(lbl,"Sin abrir",lbl.indexOf("+2")>0?"Se abre cuando empiece a enviarse la del mes siguiente":"Se abre cuando empiece a enviarse la de este mes");
+    return tile(lbl,"Sin crear","");}
+  const mes=mesDe(l.periodo);
+  if(l.estado==='enviando'){
+    const pe=l.por_enviar||0, otras=Math.max(0,(c.por_enviar||0)-pe), d=c.cupo_dia?Math.ceil((c.por_enviar||0)/c.cupo_dia):null;
+    return tile(lbl,n(pe)+" <small>por enviar</small>",`Enviándose${mes?' · '+mes:''}${otras?' · más '+n(otras)+' de la anterior':''}${d!=null?' · '+d+' días de envío':''}`,d!=null&&d<=2?'warn':'ok');}
+  const falta=(l.objetivo||0)-(l.en_lista||0);
+  const lim=l.limite?new Date(l.limite+"T12:00:00"):null, quedan=lim?Math.ceil((lim-new Date())/864e5):null;
+  if(l.estado==='cliente'){
+    const cls=(falta>0&&quedan!=null&&quedan<=14)?'bad':(falta>0?'warn':'');
+    return tile(lbl,n(l.en_lista)+` <small>/ ${n(l.objetivo)}</small>`,`${mes?mes+' · ':''}En manos del cliente · límite ${dm(l.limite)}${l.inicio?' · empieza '+dm(l.inicio):''}`,cls);}
+  if(l.estado==='guille') return tile(lbl,n(l.en_lista)+` <small>/ ${n(l.objetivo)}</small>`,`${mes?mes+' · ':''}Te toca aprobar${l.aprobado_auto?' (aprobada sola en el límite)':''}`,'warn');
+  if(l.estado==='listo') return tile(lbl,"Aprobada",`${mes?mes+' · ':''}${n(l.en_lista)} empresas · empieza ${dm(l.inicio)}`,'ok');
+  return tile(lbl,esc(l.estado),mes);
+}
+
+function pintaClientes(d){
+  document.getElementById("clientes").innerHTML=(d.clientes||[]).map(c=>{
+    const piloto=/^piloto/i.test(c.plan||'');
+    const pill=piloto?'<span class="pill p-test">piloto</span>':c.prueba?'<span class="pill p-off">prueba</span>':'<span class="pill p-ok">activo</span>';
+    const pausa=c.pausado?' <span class="pill p-off">envío en pausa</span>':'';
+    const rem=c.remitente==='google'?'Gmail':c.remitente==='microsoft'?'Microsoft':c.remitente==='borrador'?'borradores':'sin correo conectado';
+    const con=c.conexion&&c.conexion!=='ok'?' · <b style="color:#b91c1c">conexión '+esc(c.conexion)+'</b>':'';
+    const esperado=c.hoy_toca&&!c.pausado?Math.min(c.cupo_dia||0,c.por_enviar||0):0;
+    const hoyCls=c.errores_hoy>0?'bad':(esperado&&c.enviados_hoy<esperado&&horaMadrid()>=10?'bad':(esperado&&c.enviados_hoy>=esperado?'ok':''));
+    const hoyV=esperado?n(c.enviados_hoy)+` <small>/ ${n(esperado)}</small>`:n(c.enviados_hoy);
+    const hoyS=(c.pausado?'En pausa':!c.hoy_toca?'Hoy no toca':'')+(c.errores_hoy?` <b style="color:#b91c1c">${c.errores_hoy} errores</b>`:' · 0 errores');
+    const r=c.respuestas;
+    const resp=r?tile("Respuestas mes pasado",n(r.mes_pasado),`${n(r.interesados_mes_pasado)} interesados · 7 días: ${n(r.ultimos_7)}${r.sin_clasificar?' · '+r.sin_clasificar+' sin clasificar':''}`,r.sin_clasificar?'warn':'')
+                 :tile("Respuestas","—","No se leen (solo envío)");
+    return `<article class="client"><div class="ctop"><span class="cname">${esc(c.nombre)}</span>${pill}${pausa}
+        <span class="cmeta">Último envío: ${cuando(c.ultimo_envio)}</span></div>
+      <div class="kpis">
+        ${tile("Plan",(String(c.plan||'').length>12?'<span style="font-size:15px;line-height:1.3;display:block">'+esc(c.plan)+'</span>':esc(c.plan)),`${n(c.cupo_dia)}/día · ${dias(c.dias_envio)} · ${rem}${con}`)}
+        ${tile("Enviados hoy",hoyV,hoyS.replace(/^ · /,''),hoyCls)}
+        ${tileLista("Lista este mes",c.lista_mes,c,false)}
+        ${tileLista("Lista mes siguiente",c.lista_mes_1,c,true)}
+        ${tileLista("Lista mes +2",c.lista_mes_2,c,true)}
+        ${resp}
+      </div></article>`;}).join("")||'<div class="none">Ningún cliente activo.</div>';
+}
+
+const TIPO={dossier:"Dossier",target:"Cambio de filtros",upgrade:"Subir de plan",reposicion:"Lista corta",cambio_correo:"Cambio de correo",acceso:"Solicitud de acceso"};
+function botones(s){
+  const id=esc(s.id), t=esc(s.tipo);
+  if(DEMO) return '<span class="hint">maqueta</span>';
+  if(s.tipo==='dossier'){
+    if(s.estado==='listo') return '<span class="hint">PDF subido · saliendo el aviso</span>';
+    return `<input class="pdf" type="file" accept="application/pdf" id="f-${id}">
+      <button class="b-ok" onclick="subirPDF('${id}',this)">Entregar PDF</button>
+      <button class="b-skip" onclick="resolver('${t}','${id}','denegada',this)">Denegar</button>`;}
+  if(s.tipo==='acceso') return '<span class="hint">Escríbele: '+esc((s.detalle||'').split(' · ')[1]||'')+'</span>';
+  if(s.tipo==='reposicion') return `<button class="b-ok" onclick="resolver('${t}','${id}','aprobada',this)">Reponer ahora</button>
+      <button class="b-skip" onclick="resolver('${t}','${id}','denegada',this)">Dejar así</button>`;
+  return `<button class="b-ok" onclick="resolver('${t}','${id}','aprobada',this)">Aprobar</button>
+      <button class="b-skip" onclick="resolver('${t}','${id}','denegada',this)">Denegar</button>`;
+}
+function pintaSolicitudes(d){
+  const S=d.solicitudes||[], H=d.historial||[];
+  const viejo=S.reduce((m,s)=>Math.max(m,s.dias||0),0);
+  document.getElementById("sol-res").textContent=S.length?`· ${S.length} pendiente${S.length===1?'':'s'} · la más antigua, ${viejo} día${viejo===1?'':'s'}`:"· nada pendiente";
+  const b=document.getElementById("bdg-sol"); if(S.length){b.textContent=S.length;b.style.display="inline-block";}else b.style.display="none";
+  let h=S.map(s=>`<div class="req ${s.dias>7?'old':s.dias>2?'mid':''}"><div class="st"></div>
+      <div><div class="t">${TIPO[s.tipo]||esc(s.tipo)} · ${esc(s.cliente)}</div>
+      <div class="d">${esc(s.tipo==='acceso'?(s.detalle||'').split(' · ')[0]:s.detalle||'')} · pedido el ${dm(s.pedido)} · ${s.dias} día${s.dias===1?'':'s'}</div></div>
+      <div class="acts">${botones(s)}</div></div>`).join("");
+  if(!S.length) h='<div class="none">Nada pendiente.</div>';
+  const DEC={aprobada:"Aprobada",denegada:"Denegada",cancelada:"Cancelada",entregada:"PDF entregado"};
+  h+='<div class="log">'+(H.length?H.slice(0,12).map(x=>`<div>${dm(x.at)} · ${TIPO[x.tipo]||esc(x.tipo)} · ${esc(x.cliente||'')}${x.detalle?' · '+esc(x.detalle):''} · <b>${DEC[x.decision]||esc(x.decision)}</b>${x.nota?' · '+esc(x.nota):''}</div>`).join("")
+       :'<div>Aquí queda cada Aprobar, Denegar o Entregar, con su fecha.</div>')+'</div>';
+  document.getElementById("solicitudes").innerHTML=h;
+}
+
+/* Periodicidad esperada de cada flujo que deja latido (reunvo_latido). horas = margen máximo desde la última ejecución buena. */
+const LATIDOS={
+  "token_refresh":["Refresco de conexiones","Cada hora",2],
+  "reply_reader":["Lectura de respuestas","Diario 8:00 y 16:00",10],
+  "reply_analysis":["Clasificación de respuestas","Diario 8:00 y 16:00",10],
+  "report_semanal":["Informe semanal","Lunes 9:00",170],
+  "recordatorio_mensual":["Recordatorio mensual","Mensual",24*32],
+  "entrega_dossier":["Entrega de dossiers","Al subir un PDF",null],
+  "tracking":["Aperturas y clics","Con cada evento",null]};
+const CRON={"reunvo-ciclo-lotes":["Listas del mes (aprobación automática)","Diario 7:00",25],
+            "reunvo-dedup-weekly":["Duplicados por email","Lunes 5:00",24*7+2],
+            "reunvo-oauth-states-cleanup":["Limpieza de conexiones","Diario 4:00",25]};
+const horasDesde=d=>d?(Date.now()-new Date(d))/36e5:1e9;
+function diaMadrid(dt){return new Date(dt).toLocaleDateString('en-CA',{timeZone:'Europe/Madrid'});}
+function ultimoDiaDeEnvio(diasEnvio){ /* el último día de envío anterior a hoy, en fecha de Madrid */
+  const set=new Set(diasEnvio&&diasEnvio.length?diasEnvio:[1,2,3,4,5]); const x=new Date();
+  for(let i=1;i<=7;i++){x.setDate(x.getDate()-1);const w=((x.getDay()+6)%7)+1;if(set.has(w))return diaMadrid(x);}return null;}
+
+function pintaSalud(d){
+  const rows=[], sa=d.salud||{}, H=horaMadrid();
+  const fila=(q,per,u,cls,txt)=>rows.push(`<tr><td class="nm">${q}</td><td class="hint">${per}</td><td>${u}</td><td><span class="dot ${cls}"></span>${txt}</td></tr>`);
+  (d.clientes||[]).forEach(c=>{
+    const q="Envío · "+esc(c.nombre), per=dias(c.dias_envio)+", tandas 9:00–9:50";
+    if(c.pausado){fila(q,per,cuando(c.ultimo_envio),"idle","En pausa");return;}
+    if(!(c.por_enviar>0)){fila(q,per,cuando(c.ultimo_envio),"idle","Sin empresas por enviar");return;}
+    const esperado=c.hoy_toca?Math.min(c.cupo_dia||0,c.por_enviar||0):0;
+    if(c.errores_hoy>0){fila(q,per,cuando(c.ultimo_envio),"bad",`${c.errores_hoy} errores hoy`);return;}
+    if(esperado&&H>=10){ fila(q,per,cuando(c.ultimo_envio),c.enviados_hoy>=esperado?"":"bad",`Hoy ${c.enviados_hoy} de ${esperado}`);return;}
+    const prev=ultimoDiaDeEnvio(c.dias_envio);
+    const faltoPrev=prev&&(!c.ultimo_envio||diaMadrid(c.ultimo_envio)<prev);
+    if(faltoPrev){fila(q,per,cuando(c.ultimo_envio),"bad","No envió el último día que le tocaba");return;}
+    fila(q,per,cuando(c.ultimo_envio),"",esperado?"Hoy toca a partir de las 9:00":"Hoy no toca");
+  });
+  const ms=(sa.conexiones||[]).filter(t=>t.proveedor==='microsoft');
+  (sa.conexiones||[]).forEach(t=>{
+    const cli=(d.clientes||[]).find(c=>c.nombre===t.cliente)||{}, ms=t.proveedor==='microsoft';
+    const toca=ms&&cli.hoy_toca&&!cli.pausado&&H>=10, sinHoy=toca&&(!t.actualizado||diaMadrid(t.actualizado)<diaMadrid(new Date()));
+    fila("Conexión · "+esc(t.cliente)+" ("+(ms?'Microsoft':'Gmail')+")",ms?"En cada tanda ("+dias(cli.dias_envio)+")":"Cada hora",
+      ms?cuando(t.actualizado):"—",t.estado!=='ok'||sinHoy?"bad":"",
+      t.estado!=='ok'?"Conexión "+esc(t.estado):sinHoy?"Hoy no se ha refrescado":"Conectado");});
+  const vistos=new Set();
+  (sa.latidos||[]).forEach(l=>{const m=LATIDOS[l.flujo]||[l.flujo,"—",null]; vistos.add(l.flujo);
+    const viejo=m[2]!=null&&horasDesde(l.ultima)>m[2];
+    fila(esc(m[0]),m[1],cuando(l.ultima),viejo?"bad":"",viejo?"No ha corrido a su hora":esc(l.detalle||"Bien"));});
+  (d.clientes||[]).filter(c=>c.respuestas&&!vistos.has("reply_reader")).forEach(c=>{const r=c.respuestas;
+    fila("Lectura de respuestas · "+esc(c.nombre),"Diario 8:00 y 16:00",cuando(r.ultima),r.sin_clasificar?"warn":"idle",
+         r.sin_clasificar?r.sin_clasificar+" sin clasificar":"Sin latido todavía: se ve solo cuando llegan respuestas");});
+  const ds=sa.dossiers||{};
+  if(!vistos.has("entrega_dossier"))
+    fila("Entrega de dossiers","Al subir un PDF","—",ds.listos_sin_entregar_1h?"bad":(ds.mas_antiguo_dias>3?"warn":""),
+       ds.listos_sin_entregar_1h?ds.listos_sin_entregar_1h+" con PDF subido y sin aviso enviado":(ds.pendientes?ds.pendientes+" esperando PDF":"Nada pendiente"));
+  (sa.cron||[]).forEach(j=>{const m=CRON[j.flujo]||[j.flujo,j.programa,25];
+    const viejo=horasDesde(j.ultima)>m[2];
+    fila(esc(m[0]),m[1],cuando(j.ultima),!j.activo||j.estado!=='succeeded'||viejo?"bad":"",
+         !j.activo?"Desactivado":j.estado!=='succeeded'?"Falló":viejo?"No ha corrido a su hora":"Bien");});
+  document.querySelector("#salud tbody").innerHTML=rows.join("");
+}
 
 async function cargar(){
-  const d=await rpc("reunvo_admin",{});
+  const d=DEMO||await rpc("reunvo_admin_v4",{});
   if(!d||d.error){document.getElementById("gerr").textContent="Contraseña incorrecta.";
-    localStorage.removeItem("reunvo_admin_pw");return;}
+    try{localStorage.removeItem("reunvo_admin_pw");}catch(e){}return;}
   document.getElementById("gate").style.display="none";
   document.getElementById("app").style.display="block";
-  pinta(d);
-  cargarRevision();
-  cargarNS();
+  document.getElementById("ts").innerHTML="Datos de <b>"+hm(d.ts)+"</b> · se actualiza cada 5 min";
+  pintaClientes(d); pintaSolicitudes(d); pintaSalud(d);
+  if(!DEMO) cargarRevision();
   let v='control'; try{ v=localStorage.getItem("reunvo_admin_vista")||'control'; }catch(e){}
   ver(v);
 }
+function recargar(){ cargar(); }
+setInterval(()=>{ if(!document.hidden && document.getElementById("app").style.display==="block") cargar(); }, 300000);
 
-function pinta(d){
-  document.getElementById("ts").textContent="Actualizado "+fh(d.ts);
-  const a=d.acciones||{};let h="";
-
-  (a.solicitudes_acceso||[]).forEach(x=>{
-    h+=`<div class="act${x.dias>=2?' old':''}"><div><b>Solicitud de acceso</b> · ${esc(x.firma||'—')}
-      <div class="d">${esc(x.nombre)} · ${esc(x.email)}${x.telefono?' · '+esc(x.telefono):''} · pedido ${f(x.pedido)} · <b>${x.dias} día${x.dias==1?'':'s'}</b></div></div>
-      <div><a class="b-ok" style="display:inline-block;text-decoration:none" href="mailto:${esc(x.email)}">Escribirle</a></div></div>`;});
-
-  (a.dossiers_pendientes||[]).forEach(x=>{
-    h+=`<div class="act${x.dias>3?' old':''}"><div><b>Dossier pendiente</b> · ${esc(x.empresa)}
-      <div class="d">${esc(x.cliente)} · pedido ${f(x.pedido)} · <b>${x.dias} día${x.dias==1?'':'s'}</b></div></div></div>`;});
-
-  (a.targets_pendientes||[]).forEach(x=>{
-    const t=[x.region,x.sector,(x.rev_min||x.rev_max)?("€"+(x.rev_min||0)+"-"+(x.rev_max||"∞")+"M"):null]
-      .filter(Boolean).join(" · ");
-    h+=`<div class="act"><div><b>Solicitud de target</b> · ${esc(t)}
-      <div class="d">${esc(x.cliente)} · pedido ${f(x.pedido)}</div></div>
-      <div><button class="b-ok" onclick="aplicarTarget('${x.id}',this)">Aplicar</button>
-      <button class="b-skip" onclick="descartarTarget('${x.id}',this)">Descartar</button></div></div>`;});
-
-  (a.upgrades_pendientes||[]).forEach(x=>{
-    h+=`<div class="act"><div><b>Quiere subir de plan</b>
-      <div class="d">${esc(x.cliente)} · pedido ${f(x.pedido)}</div></div></div>`;});
-
-  // El cliente quitó una empresa y no había con qué reponerla. Antes esto no lo recogía nadie.
-  const rep=(a.reposiciones_pendientes||[]);
-  rep.forEach(x=>{
-    h+=`<div class="act${x.dias>3?' old':''}"><div><b>Sin reemplazo</b> · quitó ${esc(x.empresa)}
-      <div class="d">${esc(x.cliente)} · lote ${esc(x.lote||'—')} · ${f(x.pedido)} · <b>${x.dias} día${x.dias==1?'':'s'}</b> · su lista va corta</div></div></div>`;});
-  if(rep.length) h+=`<div class="barra"><button class="b-ok" onclick="reponerAhora(this)">Reponer las ${rep.length} ahora</button>
-    <span class="hint">Reintenta con el inventario libre de hoy. Si sigue sin haberlo, no hace nada.</span></div>`;
-
-  document.getElementById("acciones").innerHTML=h||'<div class="none">Nada pendiente. Todo al día.</div>';
-
-  const tb=document.querySelector("#tclientes tbody");tb.innerHTML="";
-  (d.clientes||[]).forEach(c=>{
-    const tokMal=!c.token_expiry;
-    const est=c.is_test?'<span class="pill p-test">prueba</span>'
-      :(c.status==='active'?'<span class="pill p-ok">activo</span>':'<span class="pill p-off">'+esc(c.status)+'</span>');
-    const cola=c.cola+(c.dias_cola!=null?` <span class="hint">(${c.dias_cola} d)</span>`:"");
-    const colaMal=c.status==='active'&&!c.is_test&&c.dias_cola!=null&&c.dias_cola<10;
-    tb.innerHTML+=`<tr>
-      <td class="nm">${esc(c.nombre)}<div class="hint">${esc(c.plan||'—')} · ${c.epd}/día${c.plantilla?'':' · <b style="color:#b91c1c">sin plantilla</b>'}</div></td>
-      <td>${est}</td>
-      <td${colaMal?' style="color:#b91c1c;font-weight:600"':''}>${cola}</td>
-      <td>${c.contactadas}</td>
-      <td>${c.ultimos7}<div class="hint">${hace(c.ultimo_envio)}</div></td>
-      <td>${c.aperturas}</td>
-      <td>${c.leads}</td>
-      <td>${tokMal?'<span class="pill p-bad">sin conectar</span>':'<span class="hint">'+esc(c.gmail||'')+'</span>'}</td>
-      <td>${c.panel_token?`<a class="go" target="_blank" href="panel_cliente.html?t=${encodeURIComponent(c.panel_token)}">Ver su panel</a>`:'<span class="hint">—</span>'}</td>
-    </tr>`;});
-
-  const s=d.salud||{};
-  // Estado, cifras y causa vienen de reunvo_salud_envios() (vía reunvo_admin). Aquí solo se da formato y color.
-  const estC=x=>!x?'bad':(x.estado==='rojo'?'bad':(x.estado==='aviso'?'warn':''));
-  const ep=s.envios_piloto, br=s.borradores_ramon, tg=s.tokens_gmail;
-  const causaH=(t,x)=>(x&&x.estado&&x.estado!=='ok')?'<p class="hint" style="grid-column:1/-1;margin:2px 0 0;color:'+(x.estado==='rojo'?'#b91c1c':'#b7791f')+'"><b>'+esc(t)+':</b> '+esc(x.causa)+'</p>':'';
-  document.getElementById("salud").innerHTML=
-    card("Último envío piloto",hace(s.ultima_campana))
-   +card("Envíos piloto · ayer",ep?ep.ayer:null,estC(ep))
-   +card("Borradores Ramón · ayer",br?br.ayer+' · '+br.anteayer:null,estC(br))
-   +card("Última respuesta",hace(s.ultima_respuesta))
-   +card("Último lead",hace(s.ultimo_lead))
-   +card("Última apertura",hace(s.ultima_apertura))
-   +card("Token Gmail · clientes activos",tg?tg.vivos+"/"+tg.activos:null,estC(tg))
-   +card("Trabajos programados",s.dedup_cron)
-   +causaH("Piloto",ep)+causaH("Ramón",br)+causaH("Token Gmail",tg);
-
-  const k=d.kpis;
-  // Formato solamente. NO se calcula nada aquí: las cifras y tasas vienen de reunvo_kpis().
-  const fmtP=x=>x==null?'—':Number(x).toFixed(1).replace('.',',')+'%';
-  const con=(n,p)=>n+' · '+fmtP(p);
-  const n=d.negocio||{};
-  document.getElementById("negocio").innerHTML=
-    card("Empresas",n.empresas)
-   +card("Usables libres",n.usables,n.usables<500?'warn':'')
-   +card("Con email",n.verificadas)
-   +card("Contactadas",k?k.contactadas:null,k?'':'bad')
-   +card("Leads registrados",k?k.leads_registrados:null)
-   +card("De red del cliente",n.leads_externos)
-   +card("Compradores",n.compradores,n.compradores<10?'warn':'')
-   +card("Universo compradores",n.universo_compradores)
-   +card("Banderas QA",n.qa_abiertas,n.qa_abiertas>500?'warn':'');
-
-  // fuente única: reunvo_kpis() · 5-oct-2026
-  if(!k){
-    document.getElementById("embudo").innerHTML=
-      card("KPIs no disponibles","reunvo_admin no devolvió «kpis»",'bad');
-  } else {
-    const e=k.embudo||{}, se=k.sin_empresa||{};
-    document.getElementById("embudo").innerHTML=
-      card("Respondieron",con(k.respondieron,k.tasa_respuesta))
-     +card("Interesados (total)",con(k.interesados,k.tasa_interesados))
-     /* El desglose va SIEMPRE pegado al total, en la fila inmediatamente inferior (grid-column:1/-1). */
-     +'<div class="cards" style="grid-column:1/-1;margin:0">'
-       +card("↳ Quieren hablar ahora",con(k.quieren_hablar_ahora,k.tasa_quieren_hablar_ahora))
-       +card("↳ Más adelante",con(k.mas_adelante,k.tasa_mas_adelante))
-     +'</div>'
-     +card("No interesado",e.no_interesado)
-     +card("Otro",e.otro)
-     +card("Autorrespuestas (aparte)",e.autorespuesta)
-     +(e.otra_clase>0?card("Otra clase",e.otra_clase,'warn'):'')
-     +card("Sin clasificar",k.sin_clasificar,k.sin_clasificar>0?'bad':'')
-     +card("Respuestas sin empresa",se.filas,se.filas>0?'warn':'')
-     +card("Respondieron sin contacto registrado",k.respuestas_sin_contacto,k.respuestas_sin_contacto>0?'warn':'')
-     +(k.sin_clasificar>0?'<p class="hint" style="grid-column:1/-1;margin:6px 0 0;color:#b91c1c"><b>Hay respuestas sin clasificar: las tasas están incompletas.</b></p>':'')
-     +'<p class="hint" style="grid-column:1/-1;margin:10px 0 0">Todo por <b>empresa</b>, sobre las <b>'
-     +Number(k.contactadas).toLocaleString('es-ES')+'</b> contactadas de toda la historia (sin pruebas DEMO ni respuestas de pruebas). '
-     +'<b>Interesados</b> = quieren hablar ahora + más adelante. <i>contacted_at</i> existe desde el 19-ago, pero la mayoría de las contactadas antes '
-     +'no tiene fecha: no se pueden separar cohortes. Lectura conservadora — las más recientes aún no han podido responder. '
-     +'Las respuestas sin empresa asociada y las de empresas sin contacto registrado <b>no entran</b> en las tasas.<br>'
-     +'<b>Dato congelado para vender:</b> 1-may a 3-jul-2026 — 713 contactados, 56 respuestas (7,9%), '
-     +'14 interesados en valorar. Ese es el citable con fecha; estos se mueven.</p>';
-  }
+async function resolver(tipo,id,decision,btn){
+  const txt={aprobada:"Aprobar",denegada:"Denegar",cancelada:"Cancelar"}[decision];
+  if(!confirm(txt+" esta solicitud ("+(TIPO[tipo]||tipo)+").\n\n¿Seguir?")) return;
+  btn.disabled=true;
+  const r=await rpc("reunvo_solicitud_resolver",{p_tipo:tipo,p_id:id,p_decision:decision});
+  flash(r&&r.ok?(txt+": hecho."):((r&&r.mensaje)||"No se pudo."));
+  cargar();
+}
+function subirPDF(id,btn){
+  const f=document.getElementById("f-"+id); const file=f&&f.files&&f.files[0];
+  if(!file){flash("Elige primero el PDF.");return;}
+  if(file.size>10*1024*1024){flash("El PDF pasa de 10 MB.");return;}
+  btn.disabled=true; btn.textContent="Subiendo…";
+  const rd=new FileReader();
+  rd.onload=async()=>{const b64=String(rd.result).split(",")[1]||"";
+    const r=await rpc("reunvo_dossier_subir",{p_id:id,p_pdf_base64:b64,p_filename:file.name});
+    flash((r&&r.mensaje)||"No se pudo subir."); cargar();};
+  rd.onerror=()=>{flash("No se pudo leer el archivo.");btn.disabled=false;btn.textContent="Entregar PDF";};
+  rd.readAsDataURL(file);
 }
 
 /* ─────────── Revisión antes de enviar ─────────── */
@@ -524,86 +588,7 @@ async function descartarRev(id){
   if(r&&r.ok){flash("Descartada, no se enviará.");cargarRevision();} else flash((r&&r.mensaje)||"No se pudo descartar.");
 }
 
-/* ─────────── Next steps (tabla next_steps vía reunvo_next_steps / reunvo_next_step_cerrar) ─────────── */
-let NS=null, NSRESP="";
-const NS_RESP=["Guille","Ramón","Claude Code"];
-const NS_ABIERTO={1:true};   // solo la prioridad 1 desplegada por defecto; lo que abras se recuerda mientras no recargues
-const NS_PRIO={1:"Prioridad 1",2:"Prioridad 2",3:"Prioridad 3"};
-const hoyISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
-const fISO=d=>d?new Date(d+"T00:00:00").toLocaleDateString('es-ES',d.slice(0,4)===String(new Date().getFullYear())?{day:'2-digit',month:'short'}:{day:'2-digit',month:'short',year:'numeric'}):"sin fecha";
-
-async function cargarNS(){
-  let d=null;
-  try{ d=await rpc("reunvo_next_steps",{}); }catch(e){}
-  if(!d||d.error||!Array.isArray(d.abiertos)){
-    document.getElementById("nskpis").innerHTML=card("Next steps","no disponibles",'bad');
-    document.getElementById("nslista").innerHTML='<div class="box none">No se pudieron cargar los next steps.</div>';
-    return;
-  }
-  NS=d; pintarNS();
-}
-
-function selResp(r){ NSRESP=(r===NSRESP)?"":r; pintarNS(); }
-
-function pintarNS(){
-  const d=NS; if(!d) return;
-  const ab=d.abiertos, hc=d.hechos_14d||[];
-  // «Esta semana» = desde el lunes 00:00 (hora local).
-  const lun=new Date(); lun.setHours(0,0,0,0); lun.setDate(lun.getDate()-((lun.getDay()+6)%7));
-  document.getElementById("nskpis").innerHTML=
-    card("Abiertos",ab.length)
-   +card("Prioridad 1",ab.filter(x=>x.prioridad===1).length,ab.some(x=>x.prioridad===1)?'warn':'')
-   +card("Hechos esta semana",hc.filter(x=>x.hecho_at&&new Date(x.hecho_at)>=lun).length);
-
-  document.getElementById("nsfiltro").innerHTML=
-    ['',...NS_RESP].map(r=>`<button class="${r===NSRESP?'on':''}" onclick="selResp('${r}')">${r?esc(r):'Todos'}</button>`).join("");
-
-  const vis=ab.filter(x=>!NSRESP||x.responsable===NSRESP);
-  let h="";
-  [1,2,3].forEach(p=>{
-    const g=vis.filter(x=>x.prioridad===p);
-    if(g.length) h+=`<details class="npri"${NS_ABIERTO[p]?' open':''} ontoggle="NS_ABIERTO[${p}]=this.open"><summary class="rgrp">${NS_PRIO[p]} · ${g.length}</summary>`+g.map(filaNS).join("")+`</details>`;
-  });
-  const otros=vis.filter(x=>![1,2,3].includes(x.prioridad));
-  if(otros.length) h+=`<div class="rgrp">Sin prioridad · ${otros.length}</div>`+otros.map(filaNS).join("");
-  document.getElementById("nslista").innerHTML=h||'<div class="box none">'+(NSRESP?'Nada abierto para '+esc(NSRESP)+'.':'No hay next steps abiertos.')+'</div>';
-
-  const hv=hc.filter(x=>!NSRESP||x.responsable===NSRESP);
-  document.getElementById("nshn").textContent="· "+hv.length;
-  document.getElementById("nshechos").innerHTML=hv.length
-    ? hv.map(x=>`<div class="hrow"><span>${esc(x.titulo)}${x.nota_cierre?`<div class="hint">${esc(x.nota_cierre)}</div>`:''}</span>
-        <span class="hint" style="white-space:nowrap">${esc(x.responsable||'')} · ${fh(x.hecho_at)} · <a href="#" onclick="cerrarNS('${x.id}','pendiente');return false">Reabrir</a></span></div>`).join("")
-    : '<div class="none">Nada cerrado en los últimos 14 días.</div>';
-}
-
-function filaNS(x){
-  const venc=x.fecha_objetivo&&x.fecha_objetivo<hoyISO();
-  const enc=x.estado==='en_curso';
-  const det=[x.detalle,x.area?'Área: '+x.area:'',x.depende_de?'Depende de: '+x.depende_de:''].filter(Boolean);
-  return `<div class="nrow${det.length?' cl':''}" id="ns-${x.id}">
-    <div class="ntop"${det.length?` onclick="this.parentNode.classList.toggle('ab')"`:''}>
-      <div><span class="nt">${esc(x.titulo)}</span>${enc?' <span class="pill p-test">en curso</span>':''}
-        <span class="nm2"> · ${esc(x.responsable||'—')} · <span${venc?' class="venc"':''}>${fISO(x.fecha_objetivo)}${venc?' · vencido':''}</span></span></div>
-      <div class="nbtn"><button class="b-ok" onclick="event.stopPropagation();hechoNS('${x.id}')">Hecho</button>
-        <button class="b-skip" onclick="event.stopPropagation();cerrarNS('${x.id}','${enc?'pendiente':'en_curso'}')">${enc?'Volver a pendiente':'En curso'}</button></div></div>
-    ${det.length?`<div class="ndet">${det.map(esc).join("\n")}</div>`:''}
-  </div>`;
-}
-
-function hechoNS(id){
-  const nota=prompt("Nota de cierre (opcional):","");
-  if(nota===null) return;   // cancelar = no hacer nada
-  cerrarNS(id,'hecho',nota.trim()||null);
-}
-async function cerrarNS(id,estado,nota){
-  const r=await rpc("reunvo_next_step_cerrar",{p_id:id,p_estado:estado,p_nota:nota||null});
-  if(r&&r.ok){
-    flash(estado==='hecho'?"Hecho.":estado==='en_curso'?"En curso.":"Vuelve a pendiente.");
-    await cargarNS();   // la lista sale siempre de la función: sin estado local que se desincronice
-  } else flash((r&&r.mensaje)||"No se pudo actualizar.");
-}
-
-if(PW) cargar();
+if(PW||DEMO) cargar();
 </script>
 </body>
 </html>
