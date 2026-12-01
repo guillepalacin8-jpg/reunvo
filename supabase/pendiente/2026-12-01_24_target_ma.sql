@@ -1,4 +1,4 @@
--- 24 · TARGET DEL M&A ALINEADO CON SU FILTRO REAL. PROPUESTA, NO EJECUTADO. Necesita el «sí» de Guillem.
+-- 24 · TARGET DEL M&A ALINEADO CON SU FILTRO REAL. APLICADO el 1-dic (08:57Z, tras la tanda).
 -- Regla de Guillem (1-dic): resultado del ejercicio bruto (BAI) de 400 k€ a 50 M€, en Aragón (02), Cataluña (09),
 -- Comunidad Valenciana (10) y Comunidad de Madrid (13). El export de SABI del 29-nov se hizo con ese filtro.
 -- El target guardado era «Cataluña, facturación 10-80 M€»: estaba mal.
