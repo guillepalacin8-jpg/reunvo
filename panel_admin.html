@@ -263,7 +263,8 @@ function pintaClientes(d){
     const resp=r?tile("Respuestas mes pasado",n(r.mes_pasado),`${n(r.interesados_mes_pasado)} interesados · 7 días: ${n(r.ultimos_7)}${r.sin_clasificar?' · '+r.sin_clasificar+' sin clasificar':''}`,r.sin_clasificar?'warn':'')
                  :tile("Respuestas","—","No se leen (solo envío)");
     return `<article class="client"><div class="ctop"><span class="cname">${esc(c.nombre)}</span>${pill}${pausa}
-        <span class="cmeta">Último envío: ${cuando(c.ultimo_envio)}</span></div>
+        <span class="cmeta">Último envío: ${cuando(c.ultimo_envio)}</span>
+        ${c.panel_token?`<a class="go" target="_blank" rel="noopener" href="panel_cliente.html?t=${encodeURIComponent(c.panel_token)}">Abrir panel</a>`:(DEMO?'<a class="go" href="#" onclick="return false">Abrir panel</a>':'')}</div>
       <div class="kpis">
         ${tile("Plan",(String(c.plan||'').length>12?'<span style="font-size:15px;line-height:1.3;display:block">'+esc(c.plan)+'</span>':esc(c.plan)),`${n(c.cupo_dia)}/día · ${dias(c.dias_envio)} · ${rem}${con}`)}
         ${tile("Enviados hoy",hoyV,hoyS.replace(/^ · /,''),hoyCls)}
