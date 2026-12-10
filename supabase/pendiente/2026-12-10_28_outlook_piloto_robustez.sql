@@ -82,7 +82,8 @@ revoke all on function public.reunvo_envio_reservar(uuid,uuid,text,text), public
 --      email_mx_ok no falso y no suprimido. Sigue saltando SOLO las alertas de saludo, como hasta ahora.
 --   b) Un cliente que no es DEMO nunca recibe filas DEMO (hoy ya lo garantiza reunvo_elegible al sustituir; aquí se
 --      blinda también el envío).
---   c) Una campaña en 'error' no bloquea la empresa (puede volver a intentarse en otra tanda); 'enviando' sí bloquea.
+--   c) Una campaña en 'error' no bloquea la empresa (puede volver a intentarse en otra tanda); cualquier otro estado
+--      ('enviando', 'sent', 'draft_created', respondida, rebotada…) sigue bloqueando, igual que hoy. Lista negra, no blanca.
 alter table public.companies add column if not exists email_mx_ok boolean;   -- lo rellena la verificación (Clay/MX)
 
 do $$
@@ -94,7 +95,7 @@ begin
                        where ca.company_id = co.id and ca.client_id = p_client_id::text)$a$,
     $b$      and not exists (select 1 from campaigns ca
                        where ca.company_id = co.id and ca.client_id = p_client_id::text
-                         and ca.status in ('enviando','sent','draft_created'))
+                         and coalesce(ca.status,'') <> 'error')
       and split_part(lower(co.contact_email),'@',2) !~ '(^|\.)(invalid|test|example|localhost)$'
       and split_part(lower(co.contact_email),'@',2) !~ '^example\.'
       and co.email_mx_ok is not false
