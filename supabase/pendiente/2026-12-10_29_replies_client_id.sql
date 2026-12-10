@@ -4,11 +4,13 @@
 -- Arreglo en tres partes:
 --   a) n8n, «Build Upsert Payload» de 3M: client_id = <id_cliente_MA> (o quitar la clave del payload). Cambio de flujo:
 --      sí aparte de Guillem; el trigger de (c) ya lo cubre aunque (a) no se haga.
---   b) backfill de las filas nulas de empresas del M&A: 199 a 10-dic (169 por assigned_client_id y 30 solo por
---      cliente_id_asignado). El 167 del relevo contaba solo assigned_client_id y es de antes.
---      Fuera de este SQL: 132 respuestas de empresas sin dueño y sin campañas, y 6 sin company_id. Las decide Guillem.
---   c) trigger BEFORE INSERT OR UPDATE que, si client_id llega nulo, lo toma de companies (y en UPDATE conserva el anterior).
--- Alcance (R0): el backfill solo toca empresas cuyo dueño es el M&A. El trigger no lee contenido de respuestas.
+--   b) backfill de TODAS las filas con client_id nulo: 337 a 10-dic (199 de empresas del M&A, 132 de empresas sin dueño
+--      y 6 sin company_id). Base (R0): el lector solo lee el buzón del M&A, así que toda fila de email_replies es del M&A.
+--      Solo se toca email_replies; companies no se modifica.
+--   c) trigger BEFORE INSERT OR UPDATE: si client_id llega nulo, en UPDATE conserva el anterior y si no pone el del M&A.
+--      No mira companies: el dueño actual de la empresa puede ser otro cliente y la respuesta sigue siendo del buzón del M&A.
+--      Si algún día se leyera otro buzón (hoy lo prohíbe R0), habría que cambiar este trigger antes.
+-- El trigger no lee contenido de respuestas.
 -- Placeholder: <id_cliente_MA>. Reversión: drop trigger + drop function; el backfill se deshace con la lista de ids
 -- guardada en reunvo_backup_replies_29.
 
@@ -18,21 +20,19 @@
 --        count(*) filter (where r.client_id is null and coalesce(co.assigned_client_id, co.cliente_id_asignado) is distinct from '<id_cliente_MA>') nulas_otras
 --   from email_replies r left join companies co on co.id = r.company_id;
 -- 10-dic: nulas 337, nulas_ma 199, nulas_otras 138 (132 sin dueño ni campañas y 6 sin empresa). Ninguna de otro cliente.
+-- El backfill cubre las 337.
 
 begin;
 set local statement_timeout = '30s';
 
--- b) Backfill, solo M&A, guardando qué filas se cambian.
+-- b) Backfill de todas las nulas al M&A, guardando qué filas se cambian.
 create table if not exists public.reunvo_backup_replies_29 (reply_id uuid primary key, cambiado_at timestamptz default now());
 alter table public.reunvo_backup_replies_29 enable row level security;
 
 with cambiadas as (
   update public.email_replies r
-     set client_id = coalesce(co.assigned_client_id, co.cliente_id_asignado)
-    from public.companies co
-   where co.id = r.company_id
-     and r.client_id is null
-     and coalesce(co.assigned_client_id, co.cliente_id_asignado) = '<id_cliente_MA>'::uuid
+     set client_id = '<id_cliente_MA>'::uuid
+   where r.client_id is null
   returning r.id)
 insert into public.reunvo_backup_replies_29(reply_id) select id from cambiadas on conflict do nothing;
 
@@ -43,9 +43,8 @@ begin
   if new.client_id is null then
     if tg_op = 'UPDATE' and old.client_id is not null then
       new.client_id := old.client_id;
-    elsif new.company_id is not null then
-      select coalesce(co.assigned_client_id, co.cliente_id_asignado) into new.client_id
-        from companies co where co.id = new.company_id;
+    else
+      new.client_id := '<id_cliente_MA>'::uuid;   -- R0: único buzón leído
     end if;
   end if;
   return new;
@@ -56,7 +55,8 @@ drop trigger if exists email_replies_client_id on public.email_replies;
 create trigger email_replies_client_id before insert or update on public.email_replies
   for each row execute function public.reunvo_replies_client_id();
 
--- Control: debe dar el mismo número que nulas_ma del PASO 0.
+-- Control: debe dar el mismo número que nulas del PASO 0 (337 a 10-dic) y quedar 0 nulas.
+select count(*) nulas_tras from public.email_replies where client_id is null;
 select count(*) backfill from public.reunvo_backup_replies_29;
 commit;
 
