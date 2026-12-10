@@ -4,7 +4,9 @@
 -- Arreglo en tres partes:
 --   a) n8n, «Build Upsert Payload» de 3M: client_id = <id_cliente_MA> (o quitar la clave del payload). Cambio de flujo:
 --      sí aparte de Guillem; el trigger de (c) ya lo cubre aunque (a) no se haga.
---   b) backfill de las filas nulas de empresas del M&A (~167 a 10-dic);
+--   b) backfill de las filas nulas de empresas del M&A: 199 a 10-dic (169 por assigned_client_id y 30 solo por
+--      cliente_id_asignado). El 167 del relevo contaba solo assigned_client_id y es de antes.
+--      Fuera de este SQL: 132 respuestas de empresas sin dueño y sin campañas, y 6 sin company_id. Las decide Guillem.
 --   c) trigger BEFORE INSERT OR UPDATE que, si client_id llega nulo, lo toma de companies (y en UPDATE conserva el anterior).
 -- Alcance (R0): el backfill solo toca empresas cuyo dueño es el M&A. El trigger no lee contenido de respuestas.
 -- Placeholder: <id_cliente_MA>. Reversión: drop trigger + drop function; el backfill se deshace con la lista de ids
@@ -12,10 +14,10 @@
 
 -- PASO 0 · SOLO LECTURA (antes y después). set statement_timeout = '5s';
 -- select count(*) filter (where r.client_id is null) nulas,
---        count(*) filter (where r.client_id is null and co.assigned_client_id = '<id_cliente_MA>') nulas_ma,
---        count(*) filter (where r.client_id is null and co.assigned_client_id is distinct from '<id_cliente_MA>') nulas_otras
+--        count(*) filter (where r.client_id is null and coalesce(co.assigned_client_id, co.cliente_id_asignado) = '<id_cliente_MA>') nulas_ma,
+--        count(*) filter (where r.client_id is null and coalesce(co.assigned_client_id, co.cliente_id_asignado) is distinct from '<id_cliente_MA>') nulas_otras
 --   from email_replies r left join companies co on co.id = r.company_id;
--- Esperado: nulas_ma ≈ 167. Si nulas_otras > 0, NO se tocan aquí: se revisan aparte.
+-- 10-dic: nulas 337, nulas_ma 199, nulas_otras 138 (132 sin dueño ni campañas y 6 sin empresa). Ninguna de otro cliente.
 
 begin;
 set local statement_timeout = '30s';
@@ -26,11 +28,11 @@ alter table public.reunvo_backup_replies_29 enable row level security;
 
 with cambiadas as (
   update public.email_replies r
-     set client_id = co.assigned_client_id
+     set client_id = coalesce(co.assigned_client_id, co.cliente_id_asignado)
     from public.companies co
    where co.id = r.company_id
      and r.client_id is null
-     and co.assigned_client_id = '<id_cliente_MA>'::uuid
+     and coalesce(co.assigned_client_id, co.cliente_id_asignado) = '<id_cliente_MA>'::uuid
   returning r.id)
 insert into public.reunvo_backup_replies_29(reply_id) select id from cambiadas on conflict do nothing;
 
@@ -60,6 +62,6 @@ commit;
 
 -- Verificación al día siguiente (solo lectura): respuestas nuevas de 3M y del lector con client_id informado.
 -- select count(*) filter (where client_id is null) nulas_24h, count(*) total_24h
---   from email_replies where created_at > now() - interval '24 hours';
--- Supuestos a comprobar antes de aplicar (information_schema, solo lectura): tipo uuid en email_replies.client_id
--- y en companies.assigned_client_id / cliente_id_asignado; existencia de email_replies.created_at.
+--   from email_replies where detected_at > now() - interval '24 hours';
+-- Comprobado el 10-dic (information_schema): email_replies.id, client_id y company_id son uuid, igual que
+-- companies.assigned_client_id y cliente_id_asignado. email_replies no tiene created_at: usa replied_at y detected_at.
