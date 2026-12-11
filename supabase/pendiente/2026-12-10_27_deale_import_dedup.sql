@@ -1,70 +1,111 @@
--- 27 · PILOTO DEALE: carga del export nuevo de SABI con exclusión del universo del M&A. BORRADOR, NO APLICADO.
--- Decisión de Guillem (10-dic): para Deale no se usa nada del export del 29-nov. Se parte de una búsqueda nueva en SABI
--- (la hace Guillem) y se excluye TODA empresa que ya esté en el universo del M&A.
--- Universo del M&A = cualquiera de estas condiciones, por NIF normalizado (upper(btrim(nif))):
---   a) está en import_sabi del lote del M&A ('sabi_ma_padre_2026-11-29');
---   b) en companies tiene al M&A como dueño (assigned_client_id o cliente_id_asignado);
---   c) tiene campañas, respuestas o lead del M&A.
--- Además, por prudencia, se excluye por dominio o email si coincide con una empresa de (b) o (c): mismo grupo.
--- Nada de esto se dice hacia fuera.
--- Reutiliza el import por bloques del 19 (reunvo_importar_sabi_bloque). Placeholders: <id_cliente_MA>, <id_cliente_Deale>,
--- <token_admin>. Orden: PASO 0 (fuera de la BD) → PASO 1 (lectura) → con el sí de Guillem, PASOS 2 a 4.
+-- 27 · PILOTO DEALE: carga del export nuevo de SABI como universo de Deale, excluyendo el universo del M&A.
+-- BORRADOR v2 (11-dic), NO APLICADO. Los pasos que escriben necesitan el sí de Guillem en el chat de la app que aplica.
+-- Plan de Guillem (11-dic): el export entero entra como universo de Deale. Nunca pasa al pool del M&A ni se asigna al M&A.
+-- Clay va por tandas de 50 cuando Guillem lo pida, y no antes de que Carlota confirme los criterios. Este SQL no busca emails.
+-- Sin datos de empresas ni condiciones comerciales en este fichero: el repo es público. El CSV vive fuera del repo.
+-- Placeholders: <id_cliente_MA>, <id_cliente_Deale>, <token_admin>.
 
--- PASO 0 · Carga del CSV limpio en import_sabi, igual que el 29-nov, con lote = 'sabi_deale_2026-12' y fichero = nombre del CSV.
---          Columna extra del export de Deale: EBITDA (miles €) → ebitda_miles (texto en el CSV; se convierte en el paso 2).
+-- PASO 0 · Fuera de la BD. Guillem importa el CSV import_sabi_deale_2026-12.csv en import_sabi desde el editor de tablas de
+--          Supabase, como el 29-nov. Trae las columnas de import_sabi, con lote = 'sabi_deale_2026-12' y
+--          fichero = 'SABI_Export_deale2'. 1.685 filas. El export no trae importes ni emails.
+-- PREVIO · Hoy solo existe el cliente «Deale (prueba)», que es DEMO. El universo real NO se mezcla con ese cliente: hace falta
+--          crear el cliente «Deale» real (inactivo y con envio_pausado = true) y usar su id como <id_cliente_Deale>.
 
--- PASO 1 · SOLO LECTURA (statement_timeout de 5 s). Qué hay en el export y cuánto se descarta.
+-- PASO 1 · SOLO LECTURA. Hecho el 11-dic sobre el xlsx, sin cargar nada (lista VALUES contra companies con índices):
+--   1.685 NIF únicos; 0 coincidencias por NIF con companies; 0 con el export del M&A del 29-nov (comprobado por el orquestador);
+--   24 comparten dominio con empresas del M&A (entre ellas un grupo con campañas y respuestas del M&A) → se descartan;
+--   quedan 1.661; 21 dominios repetidos dentro del export (mismo grupo).
+-- Repetir tras el PASO 0, ya sobre import_sabi:
 -- set statement_timeout = '5s';
--- with d as (select distinct on (upper(btrim(nif))) upper(btrim(nif)) nif_n, * from import_sabi
---             where lote = 'sabi_deale_2026-12' and coalesce(btrim(nif),'') <> '' order by upper(btrim(nif)), cargado_at desc),
---      ma as (select upper(btrim(nif)) nif_n from import_sabi where lote = 'sabi_ma_padre_2026-11-29' and nif is not null
---             union select upper(btrim(co.nif)) from companies co
---              where co.nif is not null and ('<id_cliente_MA>'::uuid in (co.assigned_client_id, co.cliente_id_asignado)
---                 or exists (select 1 from campaigns ca where ca.company_id = co.id and ca.client_id = '<id_cliente_MA>')
---                 or exists (select 1 from email_replies r where r.company_id = co.id)
---                 or exists (select 1 from leads l where l.company_id = co.id)))
--- select count(*) filas_unicas,
---        count(*) filter (where nif_n in (select nif_n from ma)) universo_ma,
---        count(*) filter (where nif_n not in (select nif_n from ma)) para_deale,
---        count(*) filter (where ccaa_ine in ('02','09','10','13')) en_4_ccaa_ma,
---        count(*) filter (where shareholder_type = 'One or more named individuals or families') duenio_persona,
---        count(*) filter (where coalesce(btrim(domain),'') <> '') con_web
---   from d;
+-- select count(*) filas, count(distinct upper(btrim(nif))) nif_unicos,
+--        count(*) filter (where ccaa_ine in ('02','09','10','13')) en_4_ccaa_ma,   -- esperado 0
+--        count(*) filter (where coalesce(btrim(domain),'') <> '') con_web               -- esperado 1.556
+--   from import_sabi where lote = 'sabi_deale_2026-12';
 
 begin;
--- PASO 2 · Columnas: EBITDA y motivo de descarte (no se pisa ningún dato existente).
-alter table public.import_sabi add column if not exists ebitda_miles text, add column if not exists descartado text;
-alter table public.companies  add column if not exists ebitda_eur bigint;   -- en miles €, misma unidad que revenue_eur
+set local statement_timeout = '60s';
+-- PASO 2 · Motivo de descarte (no pisa ningún dato existente).
+alter table public.import_sabi add column if not exists descartado text;
 
--- PASO 3 · Descarte del universo del M&A: se marcan como procesadas para que el import no las toque.
+-- PASO 3 · Descarte del universo del M&A, por NIF y por dominio. Se marcan como procesadas para que el import no las toque.
 update import_sabi s set descartado = 'universo_ma', procesado_at = now()
  where s.lote = 'sabi_deale_2026-12' and s.procesado_at is null and coalesce(btrim(s.nif),'') <> ''
    and (exists (select 1 from import_sabi m where m.lote = 'sabi_ma_padre_2026-11-29' and upper(btrim(m.nif)) = upper(btrim(s.nif)))
         or exists (select 1 from companies co
                     where upper(btrim(co.nif)) = upper(btrim(s.nif)) and co.nif is not null
                       and ('<id_cliente_MA>'::uuid in (co.assigned_client_id, co.cliente_id_asignado)
-                           or exists (select 1 from campaigns ca where ca.company_id = co.id and ca.client_id = '<id_cliente_MA>')
+                           or exists (select 1 from campaigns ca where ca.company_id = co.id)
                            or exists (select 1 from email_replies r where r.company_id = co.id)
                            or exists (select 1 from leads l where l.company_id = co.id))));
--- Mismo grupo por dominio (solo dominios agrupables, no genéricos).
 update import_sabi s set descartado = 'grupo_ma_dominio', procesado_at = now()
- where s.lote = 'sabi_deale_2026-12' and s.procesado_at is null and reunvo_dominio_clave(s.domain) is not null
+ where s.lote = 'sabi_deale_2026-12' and s.procesado_at is null and coalesce(btrim(s.domain),'') <> ''
    and exists (select 1 from companies co
-                where reunvo_dominio(co.domain) = reunvo_dominio(s.domain)
+                where reunvo_dominio(co.domain) = reunvo_dominio(s.domain) and co.domain is not null
                   and ('<id_cliente_MA>'::uuid in (co.assigned_client_id, co.cliente_id_asignado)
-                       or exists (select 1 from campaigns ca where ca.company_id = co.id and ca.client_id = '<id_cliente_MA>')));
--- Control: debe cuadrar con el PASO 1.
+                       or exists (select 1 from campaigns ca where ca.company_id = co.id)
+                       or exists (select 1 from email_replies r where r.company_id = co.id)));
+-- Control: esperado universo_ma 0, grupo_ma_dominio 24, null 1.661.
 select descartado, count(*) from import_sabi where lote = 'sabi_deale_2026-12' group by 1;
 commit;
 
--- PASO 4 · Import y asignación a Deale, por bloques (60 s por llamada; repetir hasta pendientes = 0).
--- select reunvo_importar_sabi_bloque('<token_admin>', '<id_cliente_Deale>', 'sabi_deale_2026-12',
---        'sabi_deale_piloto_2026-12', '{"filtros":"EBITDA 1-7 M; sectores Deale; constitución <= 10-12-2016; dueño persona física"}',
---        true, null, 5000);
--- Después: copiar EBITDA a companies (solo huecos) y exportar a Clay solo las de Deale sin email:
--- update companies co set ebitda_eur = coalesce(co.ebitda_eur, round(replace(replace(s.ebitda_miles,'.',''),',','.')::numeric)::bigint)
---   from import_sabi s where s.lote = 'sabi_deale_2026-12' and s.descartado is null
---    and upper(btrim(co.nif)) = upper(btrim(s.nif)) and s.ebitda_miles ~ '^-?[0-9.]+(,[0-9]+)?$';
+-- PASO 4 · Import y asignación a Deale por bloques (repetir hasta pendientes = 0). Crea las empresas con
+--          decisor_source = 'sabi:sabi_deale_2026-12' y la cohorte 'deale_universo_2026-12'.
+-- select reunvo_importar_sabi_bloque('<token_admin>', '<id_cliente_Deale>', 'sabi_deale_2026-12', 'deale_universo_2026-12',
+--        '{"origen":"SABI 11-dic, piloto Deale"}', true, 'SABI_Export_deale2', 2000);
 
--- Reversión: las filas del lote se borran de import_sabi; las empresas nuevas llevan decisor_source = 'sabi:sabi_deale_2026-12'
--- y la cohorte 'sabi_deale_piloto_2026-12'; la asignación se deshace poniendo cliente_id_asignado a null en esas.
+begin;
+set local statement_timeout = '30s';
+-- PASO 5 · Reserva permanente. reunvo_vigente libera una asignación sin fecha fin a los 12 meses; aquí se fija una fecha fin
+--          lejana para que el universo de Deale no quede libre para nadie.
+update companies set asignada_hasta = '2099-12-31'
+ where decisor_source = 'sabi:sabi_deale_2026-12' and cliente_id_asignado = '<id_cliente_Deale>'::uuid;
+
+-- PASO 6 · Candado: una empresa del universo de Deale nunca pasa al M&A. Si algo intenta ponerle el M&A como dueño
+--          (assigned_client_id o cliente_id_asignado), se mantiene el valor anterior y queda un aviso en el log.
+--          No lanza excepción, para no tumbar procesos masivos del M&A.
+create or replace function public.reunvo_candado_universo_deale() returns trigger
+language plpgsql set search_path to 'public' as $$
+begin
+  if new.assigned_client_id = '<id_cliente_MA>'::uuid then
+    raise warning 'candado Deale: % no se asigna al M&A', new.id;
+    new.assigned_client_id := case when tg_op = 'UPDATE' then old.assigned_client_id end;
+  end if;
+  if new.cliente_id_asignado = '<id_cliente_MA>'::uuid then
+    raise warning 'candado Deale: % no se asigna al M&A', new.id;
+    new.cliente_id_asignado := case when tg_op = 'UPDATE' then old.cliente_id_asignado end;
+  end if;
+  return new;
+end $$;
+revoke all on function public.reunvo_candado_universo_deale() from public, anon, authenticated;
+drop trigger if exists companies_candado_universo_deale on public.companies;
+create trigger companies_candado_universo_deale
+  before insert or update of assigned_client_id, cliente_id_asignado on public.companies
+  for each row when (new.decisor_source = 'sabi:sabi_deale_2026-12')
+  execute function public.reunvo_candado_universo_deale();
+
+-- Control: empresas del universo, por dueño. Esperado: todas en Deale y ninguna en el M&A.
+select coalesce(cliente_id_asignado::text,'-') duenio, count(*) from companies
+ where decisor_source = 'sabi:sabi_deale_2026-12' group by 1;
+commit;
+
+-- PASO 7 · Tandas de 50 para Clay (cuando Guillem lo pida y Carlota haya confirmado). Primero SOLO LECTURA:
+--   con web y dominio no genérico; una empresa por grupo de dominio; sin campañas ni tanda previa; nunca descartadas;
+--   prioridad: (1) el director es accionista, (2) más antigüedad.
+-- with u as (
+--   select co.id, co.company_name, co.domain, co.director, co.shareholder_first, co.shareholder_last, co.fecha_constitucion,
+--          (co.shareholder_last is not null and co.director ilike '%' || split_part(co.shareholder_last,' ',1) || '%') dir_accionista,
+--          row_number() over (partition by reunvo_dominio(co.domain)
+--                             order by (co.shareholder_last is not null and co.director ilike '%' || split_part(co.shareholder_last,' ',1) || '%') desc,
+--                                      co.fecha_constitucion nulls last, co.id) rn_grupo
+--     from companies co
+--    where co.decisor_source = 'sabi:sabi_deale_2026-12' and co.cliente_id_asignado = '<id_cliente_Deale>'::uuid
+--      and reunvo_dominio_clave(co.domain) is not null and co.contact_email is null
+--      and not exists (select 1 from campaigns ca where ca.company_id = co.id)
+--      and not exists (select 1 from cohorte_empresa ce join cohortes h on h.id = ce.cohorte_id
+--                       where ce.company_id = co.id and h.client_id = '<id_cliente_Deale>'::uuid and h.nombre like 'deale_tanda_%'))
+-- select * from u where rn_grupo = 1 order by dir_accionista desc, fecha_constitucion nulls last, id limit 50;
+-- Con el sí de Guillem para esa tanda: insertar esas 50 en la cohorte 'deale_tanda_NN' y exportar SOLO esa cohorte a Clay
+-- (nombre y apellidos del director, dominio). Nada de Clay sin su sí.
+
+-- Reversión: delete from import_sabi where lote = 'sabi_deale_2026-12'; las empresas nuevas llevan
+-- decisor_source = 'sabi:sabi_deale_2026-12' y no tienen campañas; el candado se quita con drop trigger + drop function.
