@@ -1,5 +1,10 @@
 -- 27 · PILOTO DEALE: carga del export nuevo de SABI como universo de Deale, excluyendo el universo del M&A.
--- BORRADOR v2 (11-dic), NO APLICADO. Los pasos que escriben necesitan el sí de Guillem en el chat de la app que aplica.
+-- APLICADO el 11-dic con el sí de Guillem en el chat de app 5. Resultado: cliente «Deale» real creado (inactivo,
+-- envio_pausado, lee_respuestas = false); 24 descartadas por dominio; 1.661 empresas nuevas asignadas a Deale hasta 2099,
+-- en la cohorte 'deale_universo_2026-12'; 0 libres para el M&A; candado activo; tanda del M&A sin cambios.
+-- El PASO 4 no se hizo con reunvo_importar_sabi_bloque (pide el token de admin, que no se lee): se hizo con un INSERT
+-- equivalente, sin el paso de «grupo» (no se asignan a Deale otras empresas sin dueño que compartan dominio).
+-- Texto original (BORRADOR v2): Los pasos que escriben necesitan el sí de Guillem en el chat de la app que aplica.
 -- Plan de Guillem (11-dic): el export entero entra como universo de Deale. Nunca pasa al pool del M&A ni se asigna al M&A.
 -- Clay va por tandas de 50 cuando Guillem lo pida, y no antes de que Carlota confirme los criterios. Este SQL no busca emails.
 -- Sin datos de empresas ni condiciones comerciales en este fichero: el repo es público. El CSV vive fuera del repo.
