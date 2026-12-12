@@ -6,9 +6,6 @@ alter table public.webnify_envios
   add column if not exists demo_ruta      text,                       -- ruta /v/<id>/ que mide GoatCounter
   add column if not exists primer_clic_at timestamptz,
   add column if not exists visitas        integer not null default 0;
-alter table public.webnify_envios drop constraint if exists webnify_envios_visitas_chk;
-alter table public.webnify_envios add constraint webnify_envios_visitas_chk check (visitas >= 0);
-create unique index if not exists webnify_envios_demo_ruta_uq on public.webnify_envios (demo_ruta) where demo_ruta is not null;
 
 create or replace view public.webnify_envios_resumen with (security_invoker = true) as
 select coalesce(enviado_at::date, creado_at::date) dia, estado,
@@ -23,5 +20,5 @@ select coalesce(enviado_at::date, creado_at::date) dia, estado,
  group by 1, 2;
 revoke all on public.webnify_envios_resumen from anon, authenticated;
 commit;
--- Reversión: drop index webnify_envios_demo_ruta_uq; alter table webnify_envios drop column demo_ruta, drop column primer_clic_at,
+-- Reversión: alter table webnify_envios drop column demo_ruta, drop column primer_clic_at,
 --   drop column visitas; y recrear la vista del 31.
