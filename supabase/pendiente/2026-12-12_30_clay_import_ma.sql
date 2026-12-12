@@ -4,6 +4,8 @@
 -- así que el cruce de vuelta se hace por dominio y nombre dentro del universo M&A.
 -- Columnas que se aceptan del CSV de Clay (se mapean por nombre al cargar): full_name, company_domain, company_name, email,
 -- email_status (valid / catch-all / invalid / unknown / vacío), first_name, last_name, job_title y email_source.
+-- Numeración: Guillem dice «tanda N» (1, 2, 3…). clay_import.tanda guarda N; companies.clay_lote guarda 61 + N (tanda 1 → 62),
+-- porque los clay_lote 1-61 ya existen de lotes anteriores. Fijo dentro de reunvo_clay_aplicar.
 -- Universo M&A = empresa con NIF en import_sabi del lote 'sabi_ma_padre_2026-11-29', ccaa_ine de las 4 CCAA, dueño nulo o M&A
 -- (en cliente_id_asignado y en assigned_client_id), nunca DEMO y nunca del universo de Deale.
 
@@ -105,7 +107,7 @@ begin
    where i.tanda = p_tanda and i.aplicado_at is null and i.resultado = 'email_ok'
      and co.id = i.company_id and co.contact_email is null;
 
-  update companies co set clay_lote = p_tanda, clay_enviado_at = now()
+  update companies co set clay_lote = 61 + p_tanda, clay_enviado_at = now()   -- tanda N de Guillem → clay_lote 61+N (1 → 62)
     from clay_import i
    where i.tanda = p_tanda and i.aplicado_at is null and co.id = i.company_id;
 
@@ -123,8 +125,8 @@ commit;
 -- select reunvo_clay_aplicar(<N>, '<id_cliente_MA>');
 -- commit;
 -- Control (solo lectura): resultados por tipo; filas 'ambiguo' y 'sin_match' listadas aparte para Guillem; ninguna empresa
--- cambia de dueño. Las 50 empresas de la tanda deben quedar con clay_lote = N (salvo ambiguas y sin match).
+-- cambia de dueño. Las 50 empresas de la tanda deben quedar con clay_lote = 61 + N (salvo ambiguas y sin match).
 -- first_name/last_name de Clay NO pisan shareholder_first/last (el saludo sale del accionista de SABI); quedan en clay_import.
 -- Reversión de una tanda: update companies set contact_email = null, email_verified = false, email_mx_ok = null
 --   where id in (select company_id from clay_import where tanda = <N> and resultado = 'email_ok');
---   update companies set clay_lote = null, clay_enviado_at = null where id in (select company_id from clay_import where tanda = <N>);
+--   update companies set clay_lote = null, clay_enviado_at = null where clay_lote = 61 + <N>;
