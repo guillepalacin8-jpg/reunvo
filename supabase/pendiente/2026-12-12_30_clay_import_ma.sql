@@ -126,6 +126,9 @@ commit;
 -- commit;
 -- Control (solo lectura): resultados por tipo; filas 'ambiguo' y 'sin_match' listadas aparte para Guillem; ninguna empresa
 -- cambia de dueño. Las 50 empresas de la tanda deben quedar con clay_lote = 61 + N (salvo ambiguas y sin match).
+-- AVISO OBLIGATORIO (norma de Guillem, 15-dic): en cuanto la tanda esté cargada y aplicada, avisar enseguida a Equipo 6
+--   (session_014YvooAyNGHj24sfKRRkEJK) con el número de tanda y el resumen por resultado, para que irene la revise
+--   ANTES de que Guillem apruebe en el panel. No se da la tanda por terminada sin ese aviso.
 -- first_name/last_name de Clay NO pisan shareholder_first/last (el saludo sale del accionista de SABI); quedan en clay_import.
 -- Reversión de una tanda: update companies set contact_email = null, email_verified = false, email_mx_ok = null
 --   where id in (select company_id from clay_import where tanda = <N> and resultado = 'email_ok');
