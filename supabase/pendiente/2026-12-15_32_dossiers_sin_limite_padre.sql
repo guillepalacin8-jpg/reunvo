@@ -1,4 +1,4 @@
--- 32 · QUITAR EL LÍMITE DE DOSSIERS AL CLIENTE M&A (Ramon Palacín, 2c749255-e0fa-4987-8163-9895dedb395d). BORRADOR, NO APLICADO.
+-- 32 · QUITAR EL LÍMITE DE DOSSIERS AL CLIENTE M&A (Ramon Palacín, 2c749255-e0fa-4987-8163-9895dedb395d). APLICADO el 15-dic a las 18:47 de Madrid, con el sí de Guillem.
 -- Encargo de Guillem (15-dic): «quítale el límite de dossiers a mi padre».
 -- Dónde está el límite: public.client_request_dossier(text,uuid). Cuenta los dossier_requests del mes y corta en 10.
 -- Cambio: una sola línea. La condición del límite excluye ese client_id. El resto de clientes sigue con 10 al mes.
