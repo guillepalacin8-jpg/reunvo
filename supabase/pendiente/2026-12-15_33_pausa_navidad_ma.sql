@@ -1,4 +1,4 @@
--- 33 · PAUSA DE NAVIDAD DEL M&A, OPCIÓN B (columna clients.fechas_sin_envio). BORRADOR, NO APLICADO.
+-- 33 · PAUSA DE NAVIDAD DEL M&A, OPCIÓN B (columna clients.fechas_sin_envio). APLICADO el 15-dic a las 18:47 de Madrid, con el sí de Guillem.
 -- Encargo del orquestador (15-dic). El diseño está en reunvo-os docs/sistema/PAUSA-NAVIDAD-2026.md (ddc7875).
 -- Hace tres cosas, en una sola transacción:
 --   1) ADD COLUMN clients.fechas_sin_envio date[] (puede ser NULL, sin valor por defecto; no toca a los demás clientes).
