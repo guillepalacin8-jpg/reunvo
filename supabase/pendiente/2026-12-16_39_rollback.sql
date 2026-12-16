@@ -102,7 +102,7 @@ end;$function$;
 
 drop function if exists public.reunvo_admin_bloqueos(text);
 drop function if exists public.reunvo_recontactar_alta(text[],text,uuid);
-drop function if exists public.reunvo_bloqueo_alta(text[],text,text,date,uuid);
+drop function if exists public.reunvo_bloqueo_alta(text[],text,text,date,uuid,date);
 drop function if exists public.reunvo_bloqueo_categoria(uuid,text,text);
 drop table if exists public.bloqueo_recontactar;
 drop table if exists public.bloqueo_dominios;

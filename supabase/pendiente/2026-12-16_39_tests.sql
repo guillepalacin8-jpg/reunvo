@@ -16,6 +16,19 @@ select
   public.reunvo_bloqueo_categoria('2c749255-e0fa-4987-8163-9895dedb395d', 't39-c.invalid', null) = 'vendida'         as t3c_vendida_gana,
   public.reunvo_bloqueo_categoria('2c749255-e0fa-4987-8163-9895dedb395d', null, 'x@gmail.com') is null               as t3d_generico_no_bloquea,
   public.reunvo_bloqueo_categoria('00000000-0000-0000-0000-000000000000', 't39-a.invalid', null) is null             as t3e_otro_cliente_no;
+-- T3b · recontactar_desde: futura bloquea aunque esté en la lista blanca; pasada desbloquea solo respondio_2026
+select public.reunvo_bloqueo_alta(array['t39-d.invalid','t39-e.invalid'], 'respondio_2026', 'test39b', null,
+         '2c749255-e0fa-4987-8163-9895dedb395d', '2099-01-01');
+select public.reunvo_recontactar_alta(array['t39-d.invalid'], 'test39b');
+select public.reunvo_bloqueo_alta(array['t39-f.invalid'], 'respondio_2026', 'test39b', null,
+         '2c749255-e0fa-4987-8163-9895dedb395d', '2020-01-01');
+select public.reunvo_bloqueo_alta(array['t39-g.invalid'], 'contacto_otro', 'test39b', null,
+         '2c749255-e0fa-4987-8163-9895dedb395d', '2020-01-01');
+select
+  public.reunvo_bloqueo_categoria('2c749255-e0fa-4987-8163-9895dedb395d', 't39-d.invalid', null) = 'respondio_2026' as t3f_fecha_futura_gana_a_lista,
+  public.reunvo_bloqueo_categoria('2c749255-e0fa-4987-8163-9895dedb395d', 't39-e.invalid', null) = 'respondio_2026' as t3g_fecha_futura_bloquea,
+  public.reunvo_bloqueo_categoria('2c749255-e0fa-4987-8163-9895dedb395d', 't39-f.invalid', null) is null             as t3h_fecha_pasada_libera,
+  public.reunvo_bloqueo_categoria('2c749255-e0fa-4987-8163-9895dedb395d', 't39-g.invalid', null) = 'contacto_otro'  as t3i_fecha_no_libera_otras;
 -- T4 · repetir la carga no duplica
 select public.reunvo_bloqueo_alta(array['t39-c.invalid'], 'vendida', 'test39', '2026-12-16');
 select count(*) = 4 as t4_sin_duplicados from public.bloqueo_dominios where origen = 'test39';

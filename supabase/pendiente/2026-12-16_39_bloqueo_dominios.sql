@@ -8,6 +8,8 @@
 --  1. bloqueo_dominios (client_id, dominio, categoria): un dominio puede tener varias categorías.
 --  2. bloqueo_recontactar: lista blanca. Solo anula respondio_2026; nunca cliente_mandato, vendida ni baja
 --     (ni comprador_inversor, asesor_proveedor o contacto_otro: no estaba pedido y es lo prudente).
+--     bloqueo_dominios.recontactar_desde (date): mientras hoy < esa fecha, bloquea siempre (gana a la lista
+--     blanca). Desde esa fecha, solo deja de bloquear si la categoría es respondio_2026.
 --  3. reunvo_bloqueo_categoria(cliente, web, email): la categoría que bloquea, o null. Mira el dominio
 --     de la web y el del email, normalizados con reunvo_dominio_clave (los genéricos tipo gmail.com
 --     de dominios_no_agrupables nunca bloquean).
@@ -26,6 +28,7 @@ create table if not exists public.bloqueo_dominios (
                                                   'asesor_proveedor','baja','contacto_otro','respondio_2026')),
   origen       text not null,
   fecha_ultima date,
+  recontactar_desde date,
   cargado_at   timestamptz not null default now(),
   primary key (client_id, dominio, categoria)
 );
@@ -53,14 +56,18 @@ as $$
      and b.dominio in (reunvo_dominio_clave(p_domain),
                        reunvo_dominio_clave(split_part(btrim(coalesce(p_email,'')), '@', 2)))
      and not (b.categoria = 'respondio_2026'
-              and exists (select 1 from bloqueo_recontactar r where r.client_id = b.client_id and r.dominio = b.dominio))
+              and case when b.recontactar_desde is not null
+                       then (now() at time zone 'Europe/Madrid')::date >= b.recontactar_desde
+                       else exists (select 1 from bloqueo_recontactar r
+                                     where r.client_id = b.client_id and r.dominio = b.dominio) end)
    order by array_position(array['cliente_mandato','vendida','baja','comprador_inversor',
                                  'asesor_proveedor','contacto_otro','respondio_2026'], b.categoria)
    limit 1;
 $$;
 
 create or replace function public.reunvo_bloqueo_alta(p_dominios text[], p_categoria text, p_origen text,
-    p_fecha date default null, p_client uuid default '2c749255-e0fa-4987-8163-9895dedb395d'::uuid)
+    p_fecha date default null, p_client uuid default '2c749255-e0fa-4987-8163-9895dedb395d'::uuid,
+    p_recontactar_desde date default null)
  returns jsonb language plpgsql security definer set search_path to 'public'
 as $$
 declare v_n int; v_rech jsonb;
@@ -68,11 +75,13 @@ begin
   if coalesce(btrim(p_origen),'') = '' then raise exception 'origen obligatorio'; end if;
   select coalesce(jsonb_agg(d), '[]'::jsonb) into v_rech
     from unnest(p_dominios) d where reunvo_dominio_clave(d) is null;
-  insert into bloqueo_dominios (client_id, dominio, categoria, origen, fecha_ultima)
-  select distinct p_client, reunvo_dominio_clave(d), p_categoria, p_origen, p_fecha
+  insert into bloqueo_dominios (client_id, dominio, categoria, origen, fecha_ultima, recontactar_desde)
+  select distinct p_client, reunvo_dominio_clave(d), p_categoria, p_origen, p_fecha, p_recontactar_desde
     from unnest(p_dominios) d where reunvo_dominio_clave(d) is not null
   on conflict (client_id, dominio, categoria) do update
-    set fecha_ultima = greatest(bloqueo_dominios.fecha_ultima, excluded.fecha_ultima);
+    set fecha_ultima = greatest(bloqueo_dominios.fecha_ultima, excluded.fecha_ultima),
+        -- la fecha de recontacto solo se alarga, nunca se acorta sin querer
+        recontactar_desde = greatest(bloqueo_dominios.recontactar_desde, excluded.recontactar_desde);
   get diagnostics v_n = row_count;
   return jsonb_build_object('ok', true, 'categoria', p_categoria, 'cargados', v_n, 'rechazados', v_rech);
 end $$;
@@ -112,10 +121,10 @@ begin
 end $$;
 
 revoke all on function public.reunvo_bloqueo_categoria(uuid,text,text) from public, anon, authenticated;
-revoke all on function public.reunvo_bloqueo_alta(text[],text,text,date,uuid) from public, anon, authenticated;
+revoke all on function public.reunvo_bloqueo_alta(text[],text,text,date,uuid,date) from public, anon, authenticated;
 revoke all on function public.reunvo_recontactar_alta(text[],text,uuid) from public, anon, authenticated;
 grant execute on function public.reunvo_bloqueo_categoria(uuid,text,text) to service_role;
-grant execute on function public.reunvo_bloqueo_alta(text[],text,text,date,uuid) to service_role;
+grant execute on function public.reunvo_bloqueo_alta(text[],text,text,date,uuid,date) to service_role;
 grant execute on function public.reunvo_recontactar_alta(text[],text,uuid) to service_role;
 revoke all on function public.reunvo_admin_bloqueos(text) from public;
 grant execute on function public.reunvo_admin_bloqueos(text) to anon, authenticated, service_role;
