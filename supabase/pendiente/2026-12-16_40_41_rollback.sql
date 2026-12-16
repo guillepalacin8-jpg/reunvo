@@ -1,0 +1,12 @@
+-- Vuelta atrás de 40 y 41 (16-dic, app 7). Empresa b86d4197 (seguimiento futuro). Sin nombres ni datos personales.
+-- El dominio afectado es reunvo_dominio(domain) de esa fila. Deshacer 41 (vuelve al estado tras 40):
+-- delete from public.email_replies where company_id='b86d4197-adfa-4604-9c95-19d20559a447' and meta->>'origen'='manual_guillem_2026-12-16';
+-- delete from public.bloqueo_dominios where categoria='respondio_2026' and recontactar_desde='2028-12-16'
+--   and dominio=(select reunvo_dominio(domain) from public.companies where id='b86d4197-adfa-4604-9c95-19d20559a447');
+-- select public.reunvo_bloqueo_alta(array[(select reunvo_dominio(domain) from public.companies where id='b86d4197-adfa-4604-9c95-19d20559a447')],
+--        'contacto_otro','buzon_padre_2026-12-16','2026-12-16');
+-- update public.companies set domain=null, contact_email=null, email_verified=false, bloqueo_motivo='cliente_mandato_por_nombre'
+--  where id='b86d4197-adfa-4604-9c95-19d20559a447';   -- OJO: borra el email; cópialo antes.
+-- Deshacer 40 sobre el estado actual (domain y email ya restaurados por 41):
+-- update public.companies set status='draft_created', email_verified=true, bloqueo_motivo=null, bloqueo_at=null
+--  where id='b86d4197-adfa-4604-9c95-19d20559a447';
