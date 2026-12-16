@@ -1,4 +1,4 @@
--- 37 · M&A SIN ENVÍOS DEL 1 AL 8-ENE-2027. BORRADOR, NO APLICADO. Necesita el sí de Guillem en el chat de app 6.
+-- 37 · M&A SIN ENVÍOS DEL 1 AL 8-ENE-2027. APLICADO el 16-dic a las 11:25 de Madrid, con el sí de Guillem. Necesita el sí de Guillem en el chat de app 6.
 -- Decisión de Guillem (16-dic): «del 1 al 8 lo mejor es no hacer envíos, la gente estará de vacaciones».
 -- Usa la columna clients.fechas_sin_envio del SQL 33 (aplicado el 15-dic). Cliente: 2c749255-e0fa-4987-8163-9895dedb395d.
 -- Añade 2027-01-04 (lunes), 2027-01-05 (martes) y 2027-01-07 (jueves). El 6-ene ya está. El 1 y el 8-ene son viernes,
