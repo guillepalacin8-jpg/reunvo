@@ -157,6 +157,9 @@
 
   <h2>Salud <span class="hint">· se revisa cada día: rojo si hoy le tocaba y no ha corrido, o si su última ejecución buena es más antigua que su periodicidad</span></h2>
   <div class="box tw"><table id="salud"><thead><tr><th>Qué</th><th>Periodicidad</th><th>Última vez</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+
+  <h2>Bloqueadas por dominio <span class="hint" id="bloq-res">· empresas sacadas de la cola en los últimos 30 días porque su dominio ya es conocido</span></h2>
+  <div class="box tw" id="bloqueos"><div class="none">Cargando…</div></div>
 </div>
 
 <div id="v-revision" style="display:none">
@@ -372,9 +375,22 @@ async function cargar(){
   document.getElementById("app").style.display="block";
   document.getElementById("ts").innerHTML="Datos de <b>"+hm(d.ts)+"</b> · se actualiza cada 5 min";
   pintaClientes(d); pintaSolicitudes(d); pintaSalud(d);
-  if(!DEMO) cargarRevision();
+  if(!DEMO){ cargarRevision(); cargarBloqueos(); }
   let v='control'; try{ v=localStorage.getItem("reunvo_admin_vista")||'control'; }catch(e){}
   ver(v);
+}
+/* 39: empresas sacadas por dominio bloqueado (reunvo_admin_bloqueos) */
+async function cargarBloqueos(){
+  const el=document.getElementById("bloqueos");
+  let b; try{ b=await rpc("reunvo_admin_bloqueos",{}); }catch(e){ b=null; }
+  if(!b||b.error){ el.innerHTML='<div class="none">No disponible.</div>'; return; }
+  const cats=Object.entries(b.por_categoria||{}).map(([k,n])=>esc(k)+": "+n).join(" · ");
+  const res='<div class="hint" style="margin-bottom:8px">Dominios bloqueados: '+(cats||"ninguno")+
+            ' · lista blanca de recontactar: '+(b.recontactar||0)+'</div>';
+  const s=b.sacadas||[];
+  el.innerHTML=res+(s.length?'<table><thead><tr><th>Empresa</th><th>Cliente</th><th>Motivo</th><th>Cuándo</th></tr></thead><tbody>'+
+    s.map(x=>`<tr><td class="nm">${esc(x.empresa)}</td><td>${esc(x.cliente)}</td><td>${esc(x.motivo)}</td><td>${cuando(x.fecha)}</td></tr>`).join("")+
+    '</tbody></table>':'<div class="none">Ninguna empresa sacada en 30 días.</div>');
 }
 function recargar(){ cargar(); }
 setInterval(()=>{ if(!document.hidden && document.getElementById("app").style.display==="block") cargar(); }, 300000);
