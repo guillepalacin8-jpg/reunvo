@@ -1,5 +1,5 @@
 -- 39 · Bloqueo por dominio para que un cliente no escriba a empresas que ya conoce (16-dic).
--- Pedido por el orquestador con decisión de Guillem. Lo aplica app 7 solo con el sí de Guillem en su chat.
+-- APLICADO en producción el 16-dic (~17:45 Madrid) con el sí de Guillem en el chat de app 7. md5 de reunvo_lote_diario tras aplicar: d9c229158f669f552e9ff3d53cfafcef.
 -- Fuera de 9:00-10:00 Madrid (R11). Antes de aplicar: md5(pg_get_functiondef('public.reunvo_lote_diario'))
 -- debe ser 8a117e49dfd19d6206bb185b771195f7; si no, parar.
 -- Las listas de dominios NO van en este repo: se cargan aparte con reunvo_bloqueo_alta().
